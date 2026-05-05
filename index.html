@@ -481,7 +481,7 @@ function renderRMetrics(){
   document.getElementById('r-metrics').innerHTML=`
     <div class="mc"><div class="mc-lbl">CRM total</div><div class="mc-val green">${fmt(crm)}</div></div>
     <div class="mc"><div class="mc-lbl">Bank entered</div><div class="mc-val">${bc?fmt(bank):'—'}</div></div>
-    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red'):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red':''):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
     <div class="mc"><div class="mc-lbl">Days reconciled</div><div class="mc-val">${bc}/${dates.length}</div><div class="prog"><div class="prog-bar" style="width:${pct}%"></div></div></div>
     <div class="mc"><div class="mc-lbl">Days with diff</div><div class="mc-val ${dc?'red':''}">${dc}</div></div>`;
 }
@@ -591,7 +591,7 @@ function renderProcessors(){
     <div class="mc"><div class="mc-lbl">Processors</div><div class="mc-val blue">${procs.length}</div></div>
     <div class="mc"><div class="mc-lbl">Total CRM</div><div class="mc-val green">${fmt(gCRM)}</div></div>
     <div class="mc"><div class="mc-lbl">Total bank entered</div><div class="mc-val">${gBC?fmt(gBank):'—'}</div></div>
-    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${gBC?(gd>0.005?'green':gd<-0.005?'red'):''}">${gBC?(gd>=0?'+':'')+fmt(gd):'—'}</div></div>`;
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${gBC?(gd>0.005?'green':gd<-0.005?'red':''):''}">${gBC?(gd>=0?'+':'')+fmt(gd):'—'}</div></div>`;
 
   if(!currentProc||!processorDays[currentProc])currentProc=procs[0];
   document.getElementById('proc-tabs').innerHTML=procs.map(p=>
@@ -616,7 +616,7 @@ function renderProcPanel(proc){
   let html=`<div class="metrics" style="margin-bottom:1rem">
     <div class="mc"><div class="mc-lbl">CRM total</div><div class="mc-val green">${fmt(crm)}</div></div>
     <div class="mc"><div class="mc-lbl">Bank entered</div><div class="mc-val">${bc?fmt(bank):'—'}</div></div>
-    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red'):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red':''):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
     <div class="mc"><div class="mc-lbl">Days reconciled</div><div class="mc-val">${bc}/${dates.length}</div><div class="prog"><div class="prog-bar" style="width:${pct}%"></div></div></div>
     <div class="mc"><div class="mc-lbl">Days with diff</div><div class="mc-val ${dc?'red':''}">${dc}</div></div>
   </div>
