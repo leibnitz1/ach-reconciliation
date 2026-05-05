@@ -4,1304 +4,938 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ACH Reconciliation — Westwood Funding</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --bg: #0d0f0e;
-    --surface: #141716;
-    --surface2: #1c1f1d;
-    --surface3: #242826;
-    --border: rgba(255,255,255,0.07);
-    --border-mid: rgba(255,255,255,0.12);
-    --accent: #00e5a0;
-    --accent-dim: rgba(0,229,160,0.12);
-    --accent-mid: rgba(0,229,160,0.25);
-    --red: #ff5a5a;
-    --red-dim: rgba(255,90,90,0.12);
-    --amber: #f5a623;
-    --amber-dim: rgba(245,166,35,0.12);
-    --text: #e8ede9;
-    --text-mid: #8f9990;
-    --text-dim: #4a5150;
-    --font-display: 'Syne', sans-serif;
-    --font-mono: 'DM Mono', monospace;
-    --radius: 6px;
-    --radius-lg: 10px;
-  }
-
-  html { font-size: 14px; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-display);
-    min-height: 100vh;
-    line-height: 1.5;
-  }
-
-  /* ── LAYOUT ── */
-  .shell { display: flex; flex-direction: column; min-height: 100vh; }
-
-  header {
-    border-bottom: 1px solid var(--border);
-    padding: 0 2rem;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    background: rgba(13,15,14,0.92);
-    backdrop-filter: blur(12px);
-    z-index: 100;
-  }
-
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text);
-  }
-  .logo-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 8px var(--accent);
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  /* ── TABS ── */
-  .tabs {
-    display: flex;
-    gap: 2px;
-    background: var(--surface2);
-    border-radius: var(--radius);
-    padding: 3px;
-  }
-  .tab-btn {
-    padding: 5px 14px;
-    border-radius: 4px;
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    border: none;
-    cursor: pointer;
-    transition: all 0.15s;
-    color: var(--text-mid);
-    background: transparent;
-  }
-  .tab-btn.active {
-    background: var(--surface3);
-    color: var(--text);
-  }
-
-  /* ── VIEWS ── */
-  .view { display: none; padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%; }
-  .view.active { display: block; }
-
-  /* ── UPLOAD ZONE ── */
-  .upload-zone {
-    border: 1.5px dashed var(--border-mid);
-    border-radius: var(--radius-lg);
-    padding: 3rem 2rem;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    background: var(--surface);
-    position: relative;
-  }
-  .upload-zone:hover, .upload-zone.drag-over {
-    border-color: var(--accent);
-    background: var(--accent-dim);
-  }
-  .upload-zone input[type="file"] {
-    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-  }
-  .upload-icon {
-    width: 40px; height: 40px;
-    border-radius: 50%;
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-mid);
-    display: flex; align-items: center; justify-content: center;
-    margin: 0 auto 1rem;
-    color: var(--accent);
-    font-size: 18px;
-  }
-  .upload-zone h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-  .upload-zone p { font-size: 12px; color: var(--text-mid); }
-
-  /* ── METRICS GRID ── */
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px;
-    margin: 1.5rem 0;
-  }
-  .metric-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1rem 1.25rem;
-  }
-  .metric-label {
-    font-size: 11px;
-    color: var(--text-mid);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 6px;
-  }
-  .metric-value {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-  .metric-value.accent { color: var(--accent); }
-  .metric-value.red { color: var(--red); }
-  .metric-value.amber { color: var(--amber); }
-
-  /* ── TABLE ── */
-  .table-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .table-title {
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-mid);
-  }
-
-  .table-wrap { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border); }
-  table { width: 100%; border-collapse: collapse; }
-  thead th {
-    background: var(--surface2);
-    padding: 10px 14px;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--text-dim);
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  thead th.r { text-align: right; }
-  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; cursor: pointer; }
-  tbody tr:last-child { border-bottom: none; }
-  tbody tr:hover { background: var(--surface2); }
-  tbody tr.expanded { background: var(--surface2); }
-  tbody td {
-    padding: 11px 14px;
-    font-size: 13px;
-    color: var(--text);
-    white-space: nowrap;
-  }
-  tbody td.r { text-align: right; font-family: var(--font-mono); }
-  tbody td.muted { color: var(--text-mid); }
-
-  /* detail row */
-  .detail-row td { padding: 0; background: var(--surface); }
-  .detail-inner { padding: 1rem 1rem 1rem 2.5rem; }
-  .detail-section-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--text-dim);
-    margin-bottom: 6px;
-    margin-top: 12px;
-  }
-  .detail-section-label:first-child { margin-top: 0; }
-  .detail-grid {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .detail-grid-row {
-    display: contents;
-  }
-  .detail-grid-row > span {
-    padding: 6px 10px;
-    font-size: 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .detail-grid-row:last-child > span { border-bottom: none; }
-  .detail-grid-row > span:last-child {
-    text-align: right;
-    font-family: var(--font-mono);
-    color: var(--text-mid);
-  }
-  .detail-grid-row.returned > span { color: var(--text-dim); }
-  .detail-grid-row.failed > span { color: var(--amber); }
-
-  /* badges */
-  .badge {
-    display: inline-flex; align-items: center;
-    padding: 2px 8px; border-radius: 3px;
-    font-size: 10px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.06em;
-  }
-  .badge-ok { background: var(--accent-dim); color: var(--accent); }
-  .badge-warn { background: var(--red-dim); color: var(--red); }
-  .badge-neutral { background: var(--surface3); color: var(--text-mid); }
-
-  /* expand icon */
-  .exp { font-size: 10px; color: var(--text-dim); margin-right: 8px; display: inline-block; transition: transform 0.15s; }
-  tr.expanded .exp { transform: rotate(90deg); }
-
-  /* total row */
-  .total-row td {
-    background: var(--surface2);
-    font-weight: 700;
-    font-size: 13px;
-    border-top: 1px solid var(--border-mid);
-  }
-
-  /* ── BANK INPUT ── */
-  .bank-input {
-    background: var(--surface3);
-    border: 1px solid var(--border-mid);
-    color: var(--text);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 5px 8px;
-    border-radius: var(--radius);
-    width: 120px;
-    text-align: right;
-    transition: border-color 0.15s;
-  }
-  .bank-input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-dim);
-  }
-  .bank-input::placeholder { color: var(--text-dim); }
-
-  /* diff */
-  .diff-pos { color: var(--accent); font-family: var(--font-mono); font-weight: 500; }
-  .diff-neg { color: var(--red); font-family: var(--font-mono); font-weight: 500; }
-  .diff-zero { color: var(--text-mid); font-family: var(--font-mono); }
-  .diff-none { color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; }
-
-  /* ── BUTTONS ── */
-  .btn {
-    padding: 7px 16px;
-    border-radius: var(--radius);
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    border: 1px solid var(--border-mid);
-    cursor: pointer;
-    transition: all 0.15s;
-    background: var(--surface2);
-    color: var(--text);
-    display: inline-flex; align-items: center; gap: 6px;
-  }
-  .btn:hover { background: var(--surface3); border-color: var(--border-mid); }
-  .btn-accent {
-    background: var(--accent);
-    color: #000;
-    border-color: var(--accent);
-    font-weight: 700;
-  }
-  .btn-accent:hover { opacity: 0.88; }
-  .btn-sm { padding: 5px 10px; font-size: 11px; }
-
-  /* ── EMPTY STATE ── */
-  .empty-state {
-    text-align: center;
-    padding: 4rem 2rem;
-    color: var(--text-dim);
-  }
-  .empty-state h3 { font-size: 16px; font-weight: 600; color: var(--text-mid); margin-bottom: 8px; }
-  .empty-state p { font-size: 13px; }
-
-  /* ── PROGRESS BAR ── */
-  .recon-progress {
-    background: var(--surface2);
-    border-radius: 3px;
-    height: 4px;
-    overflow: hidden;
-    margin-top: 6px;
-  }
-  .recon-progress-bar {
-    height: 100%;
-    background: var(--accent);
-    border-radius: 3px;
-    transition: width 0.3s;
-  }
-
-  /* ── SECTION DIVIDER ── */
-  .divider {
-    height: 1px;
-    background: var(--border);
-    margin: 1.5rem 0;
-  }
-
-  /* ── FILTER BAR ── */
-  .filter-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .filter-chip {
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    border: 1px solid var(--border);
-    cursor: pointer;
-    background: transparent;
-    color: var(--text-mid);
-    font-family: var(--font-display);
-    letter-spacing: 0.04em;
-    transition: all 0.15s;
-  }
-  .filter-chip.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-  .filter-chip.red.active { background: var(--red-dim); border-color: var(--red); color: var(--red); }
-
-  /* ── TOAST ── */
-  #toast {
-    position: fixed; bottom: 24px; right: 24px;
-    background: var(--surface3); border: 1px solid var(--border-mid);
-    padding: 12px 20px; border-radius: var(--radius-lg);
-    font-size: 13px; color: var(--text);
-    opacity: 0; transform: translateY(8px);
-    transition: all 0.2s; pointer-events: none; z-index: 999;
-  }
-  #toast.show { opacity: 1; transform: translateY(0); }
-
-  /* ── COLUMN MAPPER ── */
-  .col-map-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 1rem;
-  }
-  .col-map-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--surface2);
-    border-radius: var(--radius);
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-  }
-  .col-map-label { font-size: 12px; font-weight: 600; min-width: 130px; color: var(--text-mid); }
-  select.col-select {
-    flex: 1;
-    background: var(--surface3);
-    border: 1px solid var(--border-mid);
-    color: var(--text);
-    font-family: var(--font-display);
-    font-size: 12px;
-    padding: 5px 8px;
-    border-radius: var(--radius);
-    cursor: pointer;
-  }
-  select.col-select:focus { outline: none; border-color: var(--accent); }
-
-  .step-indicator {
-    display: flex; align-items: center; gap: 8px;
-    margin-bottom: 1.5rem;
-  }
-  .step {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--text-dim);
-  }
-  .step.active { color: var(--accent); }
-  .step.done { color: var(--text-mid); }
-  .step-num {
-    width: 20px; height: 20px;
-    border-radius: 50%;
-    background: var(--surface3);
-    border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 10px;
-  }
-  .step.active .step-num { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-  .step.done .step-num { background: var(--accent); border-color: var(--accent); color: #000; }
-  .step-line { width: 24px; height: 1px; background: var(--border); }
-
-  /* EXPORT */
-  .export-bar {
-    display: flex; align-items: center; gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 12px;
-  }
-
-  @media (max-width: 700px) {
-    .view { padding: 1rem; }
-    .col-map-grid { grid-template-columns: 1fr; }
-    .metrics { grid-template-columns: repeat(2, 1fr); }
-    header { padding: 0 1rem; }
-  }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f0e;--surface:#141716;--surface2:#1c1f1d;--surface3:#242826;
+  --border:rgba(255,255,255,0.07);--border-mid:rgba(255,255,255,0.13);
+  --accent:#00e5a0;--accent-dim:rgba(0,229,160,0.11);--accent-mid:rgba(0,229,160,0.22);
+  --red:#ff5a5a;--red-dim:rgba(255,90,90,0.11);
+  --amber:#f5a623;--amber-dim:rgba(245,166,35,0.11);
+  --blue:#4da6ff;--blue-dim:rgba(77,166,255,0.11);
+  --text:#e8ede9;--text-mid:#8f9990;--text-dim:#4a5150;
+  --font:'Syne',sans-serif;--mono:'DM Mono',monospace;
+  --r:6px;--rl:10px;
+}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;line-height:1.5}
+.shell{display:flex;flex-direction:column;min-height:100vh}
+header{border-bottom:1px solid var(--border);padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(13,15,14,0.93);backdrop-filter:blur(12px);z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.nav-tabs{display:flex;gap:2px;background:var(--surface2);border-radius:var(--r);padding:3px}
+.nav-tab{padding:5px 14px;border-radius:4px;font-family:var(--font);font-size:12px;font-weight:500;letter-spacing:.04em;border:none;cursor:pointer;transition:all .15s;color:var(--text-mid);background:transparent}
+.nav-tab.active{background:var(--surface3);color:var(--text)}
+.view{display:none;padding:1.5rem 2rem;max-width:1280px;margin:0 auto;width:100%}
+.view.active{display:block}
+.steps{display:flex;align-items:center;gap:8px;margin-bottom:1.5rem}
+.step{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim)}
+.step.active{color:var(--accent)}.step.done{color:var(--text-mid)}
+.step-n{width:20px;height:20px;border-radius:50%;background:var(--surface3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px}
+.step.active .step-n{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+.step.done .step-n{background:var(--accent);border-color:var(--accent);color:#000}
+.step-line{width:24px;height:1px;background:var(--border)}
+.upload-zone{border:1.5px dashed var(--border-mid);border-radius:var(--rl);padding:3rem 2rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-dim)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{width:40px;height:40px;border-radius:50%;background:var(--accent-dim);border:1px solid var(--accent-mid);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;color:var(--accent);font-size:18px}
+.upload-zone h3{font-size:15px;font-weight:600;margin-bottom:6px}
+.upload-zone p{font-size:12px;color:var(--text-mid)}
+.file-pill{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--surface);border:1px solid var(--accent-mid);border-radius:var(--r);margin-bottom:1rem}
+.file-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.col-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:1rem}
+.col-row{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:var(--r);padding:10px 14px;border:1px solid var(--border)}
+.col-lbl{font-size:12px;font-weight:600;min-width:160px;color:var(--text-mid)}
+.col-hint{font-size:10px;color:var(--text-dim);margin-top:2px}
+select.col-sel{flex:1;background:var(--surface3);border:1px solid var(--border-mid);color:var(--text);font-family:var(--font);font-size:12px;padding:5px 8px;border-radius:var(--r);cursor:pointer}
+select.col-sel:focus{outline:none;border-color:var(--accent)}
+select.col-sel.detected{border-color:var(--accent-mid)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:1.5rem}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:1rem 1.25rem}
+.mc-lbl{font-size:11px;color:var(--text-mid);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.mc-val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.mc-val.green{color:var(--accent)}.mc-val.red{color:var(--red)}.mc-val.amber{color:var(--amber)}.mc-val.blue{color:var(--blue)}
+.prog{background:var(--surface2);border-radius:3px;height:4px;overflow:hidden;margin-top:8px}
+.prog-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+.proc-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1.5rem;border-bottom:1px solid var(--border);padding-bottom:0}
+.proc-tab{padding:8px 16px;font-family:var(--font);font-size:12px;font-weight:600;letter-spacing:.04em;border:none;cursor:pointer;background:transparent;color:var(--text-mid);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px}
+.proc-tab:hover{color:var(--text)}.proc-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tbl-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.tbl-wrap{overflow-x:auto;border-radius:var(--rl);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+thead th{background:var(--surface2);padding:9px 13px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+thead th.r{text-align:right}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.exp-open{background:var(--surface2)}
+tbody td{padding:10px 13px;font-size:13px;color:var(--text);white-space:nowrap}
+tbody td.r{text-align:right;font-family:var(--mono)}
+tbody td.dim{color:var(--text-mid)}
+.det-row td{padding:0;background:var(--surface)}
+.det-inner{padding:.75rem 1rem .75rem 2.5rem}
+.det-sec{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);margin-bottom:5px;margin-top:10px}
+.det-sec:first-child{margin-top:0}
+.det-grid{display:grid;grid-template-columns:1fr auto;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.det-item{display:contents}
+.det-item>span{padding:5px 10px;font-size:12px;border-bottom:1px solid var(--border)}
+.det-item:last-child>span{border-bottom:none}
+.det-item>span:last-child{text-align:right;font-family:var(--mono);color:var(--text-mid)}
+.det-item.ns>span{color:var(--text-dim)}
+.total-row td{background:var(--surface2);font-weight:700;font-size:13px;border-top:1px solid var(--border-mid)}
+.bank-inp{background:var(--surface3);border:1px solid var(--border-mid);color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px;border-radius:var(--r);width:120px;text-align:right;transition:border-color .15s}
+.bank-inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-dim)}
+.bank-inp::placeholder{color:var(--text-dim)}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.b-ok{background:var(--accent-dim);color:var(--accent)}
+.b-diff{background:var(--red-dim);color:var(--red)}
+.b-pend{background:var(--surface3);color:var(--text-mid)}
+.dp{color:var(--accent);font-family:var(--mono);font-weight:500}
+.dn{color:var(--red);font-family:var(--mono);font-weight:500}
+.dz{color:var(--text-mid);font-family:var(--mono)}
+.d-{color:var(--text-dim);font-family:var(--mono);font-size:11px}
+.arr{font-size:10px;color:var(--text-dim);margin-right:8px;display:inline-block;transition:transform .15s}
+tr.exp-open .arr{transform:rotate(90deg)}
+.btn{padding:7px 16px;border-radius:var(--r);font-family:var(--font);font-size:12px;font-weight:600;letter-spacing:.04em;border:1px solid var(--border-mid);cursor:pointer;transition:all .15s;background:var(--surface2);color:var(--text);display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--surface3)}
+.btn-acc{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.btn-acc:hover{opacity:.87}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn-row{display:flex;gap:8px;margin-top:1.25rem;flex-wrap:wrap}
+.filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid var(--border);cursor:pointer;background:transparent;color:var(--text-mid);font-family:var(--font);letter-spacing:.04em;transition:all .15s}
+.chip.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+.chip.on-red{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.div{height:1px;background:var(--border);margin:1.5rem 0}
+.empty{text-align:center;padding:4rem 2rem;color:var(--text-dim)}
+.empty h3{font-size:16px;font-weight:600;color:var(--text-mid);margin-bottom:8px}
+.saved-banner{display:none;align-items:center;gap:10px;padding:10px 16px;background:var(--accent-dim);border:1px solid var(--accent-mid);border-radius:var(--r);font-size:12px;color:var(--accent);margin-bottom:1.25rem}
+.saved-banner.show{display:flex}
+#toast{position:fixed;bottom:24px;right:24px;background:var(--surface3);border:1px solid var(--border-mid);padding:11px 18px;border-radius:var(--rl);font-size:13px;color:var(--text);opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none;z-index:999}
+#toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:700px){.view{padding:1rem}.col-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}header{padding:0 1rem}}
 </style>
 </head>
 <body>
 <div class="shell">
 
-  <header>
-    <div class="logo">
-      <div class="logo-dot"></div>
-      ACH Recon
+<header>
+  <div class="logo"><div class="logo-dot"></div>ACH Recon</div>
+  <div class="hdr-right">
+    <button class="btn btn-sm" id="clear-btn" onclick="clearAllData()" style="display:none;color:var(--red);border-color:var(--red-dim)">✕ Clear data</button>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchView('import')">Import</button>
+      <button class="nav-tab" onclick="switchView('reconcile')">Reconcile</button>
+      <button class="nav-tab" onclick="switchView('processors')">By Processor</button>
     </div>
-    <div class="header-right">
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchView('import')">Import</button>
-        <button class="tab-btn" onclick="switchView('reconcile')">Reconcile</button>
-      </div>
-    </div>
-  </header>
+  </div>
+</header>
 
-  <!-- ══════════════════ IMPORT VIEW ══════════════════ -->
-  <div class="view active" id="view-import">
-
-    <div class="step-indicator" id="step-indicator">
-      <div class="step active" id="step1"><div class="step-num">1</div> Upload CSV</div>
-      <div class="step-line"></div>
-      <div class="step" id="step2"><div class="step-num">2</div> Map columns</div>
-      <div class="step-line"></div>
-      <div class="step" id="step3"><div class="step-num">3</div> Confirm</div>
-    </div>
-
-    <!-- Step 1: Upload -->
-    <div id="panel-upload">
-      <div class="upload-zone" id="drop-zone">
-        <input type="file" accept=".csv,.txt" id="csv-file-input" />
-        <div class="upload-icon">↑</div>
-        <h3>Drop your CSV file here</h3>
-        <p>or click to browse — supports LendSaaS / EFT Network export format</p>
-      </div>
-      <div id="upload-preview" style="display:none;margin-top:1rem;">
-        <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surface);border:1px solid var(--accent-mid);border-radius:var(--radius);margin-bottom:1rem;">
-          <div style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;"></div>
-          <span id="file-name-display" style="font-size:13px;font-weight:500;flex:1;"></span>
-          <span id="row-count-display" style="font-size:12px;color:var(--text-mid);"></span>
-          <button class="btn btn-sm" onclick="resetUpload()">✕</button>
-        </div>
-        <button class="btn btn-accent" onclick="goToMapping()">Continue to column mapping →</button>
-      </div>
-    </div>
-
-    <!-- Step 2: Column Mapping -->
-    <div id="panel-mapping" style="display:none;">
-      <div style="margin-bottom:1rem;">
-        <h2 style="font-size:15px;font-weight:700;margin-bottom:6px;">Map your CSV columns</h2>
-        <p style="font-size:12px;color:var(--text-mid);">Match each required field to a column from your file. Auto-detected where possible.</p>
-      </div>
-      <div class="col-map-grid" id="col-map-grid"></div>
-      <div style="margin-top:1.25rem;display:flex;gap:8px;">
-        <button class="btn" onclick="backToUpload()">← Back</button>
-        <button class="btn btn-accent" onclick="applyMapping()">Process data →</button>
-      </div>
-    </div>
-
-    <!-- Step 3: Summary -->
-    <div id="panel-confirm" style="display:none;">
-      <div class="metrics" id="import-metrics"></div>
-      <div style="display:flex;gap:8px;margin-top:1rem;">
-        <button class="btn" onclick="backToMapping()">← Re-map</button>
-        <button class="btn btn-accent" onclick="goToReconcile()">Go to reconciliation →</button>
-      </div>
-    </div>
-
+<!-- IMPORT -->
+<div class="view active" id="view-import">
+  <div class="steps">
+    <div class="step active" id="s1"><div class="step-n">1</div>Upload CSV</div>
+    <div class="step-line"></div>
+    <div class="step" id="s2"><div class="step-n">2</div>Map columns</div>
+    <div class="step-line"></div>
+    <div class="step" id="s3"><div class="step-n">3</div>Confirm</div>
   </div>
 
-  <!-- ══════════════════ RECONCILE VIEW ══════════════════ -->
-  <div class="view" id="view-reconcile">
-
-    <div id="recon-empty" class="empty-state">
-      <h3>No data loaded</h3>
-      <p>Import a CSV file first to begin reconciliation.</p>
-      <br/>
-      <button class="btn btn-accent" onclick="switchView('import')">← Go to Import</button>
+  <div id="p-upload">
+    <div class="saved-banner" id="saved-banner">
+      <span>●</span><span id="saved-msg" style="flex:1"></span>
+      <button class="btn btn-sm" onclick="switchView('reconcile')">Continue reconciling →</button>
     </div>
-
-    <div id="recon-content" style="display:none;">
-      <div class="metrics" id="recon-metrics"></div>
-
-      <div class="divider"></div>
-
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-        <div class="filter-bar">
-          <span style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;">Filter:</span>
-          <button class="filter-chip active" onclick="setFilter('all',this)">All days</button>
-          <button class="filter-chip red" onclick="setFilter('unreconciled',this)">Missing bank total</button>
-          <button class="filter-chip red" onclick="setFilter('diff',this)">Has difference</button>
-          <button class="filter-chip" onclick="setFilter('matched',this)">Matched</button>
-        </div>
-        <div class="export-bar">
-          <button class="btn btn-sm" onclick="exportCSV()">↓ CSV</button>
-          <button class="btn btn-sm btn-accent" onclick="exportXLSX()">↓ Excel Report</button>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table id="recon-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th class="r">CRM settled</th>
-              <th class="r">Txns</th>
-              <th class="r">Returned</th>
-              <th class="r">Failed</th>
-              <th class="r">CRM total</th>
-              <th class="r">Bank total</th>
-              <th class="r">Difference</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="recon-tbody"></tbody>
-        </table>
-      </div>
-
-      <div style="margin-top:1rem;font-size:11px;color:var(--text-dim);">
-        Click any row to expand merchant detail · Bank totals are saved automatically
-      </div>
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" accept=".csv,.txt,.tsv" id="csv-input" />
+      <div class="upload-icon">↑</div>
+      <h3>Drop your CSV file here</h3>
+      <p>LendSaaS / EFT Network export — comma or tab separated</p>
     </div>
-
+    <div id="upload-preview" style="display:none;margin-top:1rem">
+      <div class="file-pill">
+        <div class="file-dot"></div>
+        <span id="fname" style="font-size:13px;font-weight:500;flex:1"></span>
+        <span id="frows" style="font-size:12px;color:var(--text-mid)"></span>
+        <button class="btn btn-sm" onclick="resetUpload()">✕</button>
+      </div>
+      <button class="btn btn-acc" onclick="goToMapping()">Continue to column mapping →</button>
+    </div>
   </div>
 
+  <div id="p-mapping" style="display:none">
+    <div style="margin-bottom:1rem">
+      <h2 style="font-size:15px;font-weight:700;margin-bottom:4px">Map your CSV columns</h2>
+      <p style="font-size:12px;color:var(--text-mid)">Auto-detected from your file. Verify and adjust if needed.</p>
+    </div>
+    <div class="col-grid" id="col-grid"></div>
+    <div class="btn-row">
+      <button class="btn" onclick="backToUpload()">← Back</button>
+      <button class="btn btn-acc" onclick="applyMapping()">Process data →</button>
+    </div>
+  </div>
+
+  <div id="p-confirm" style="display:none">
+    <div class="metrics" id="import-metrics"></div>
+    <div class="btn-row">
+      <button class="btn" onclick="backToMapping()">← Re-map</button>
+      <button class="btn btn-acc" onclick="switchView('reconcile')">Go to reconciliation →</button>
+    </div>
+  </div>
 </div>
 
+<!-- RECONCILE -->
+<div class="view" id="view-reconcile">
+  <div class="empty" id="r-empty">
+    <h3>No data loaded</h3><p>Import a CSV file first.</p><br/>
+    <button class="btn btn-acc" onclick="switchView('import')">← Go to Import</button>
+  </div>
+  <div id="r-content" style="display:none">
+    <div class="metrics" id="r-metrics"></div>
+    <div class="div"></div>
+    <div class="tbl-hdr">
+      <div class="filters">
+        <span style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em">Filter:</span>
+        <button class="chip on" onclick="setFilter('all',this)">All days</button>
+        <button class="chip" onclick="setFilter('pending',this)">No bank total</button>
+        <button class="chip" onclick="setFilter('diff',this)">Has difference</button>
+        <button class="chip" onclick="setFilter('ok',this)">Matched</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="exportCSV()">↓ CSV</button>
+        <button class="btn btn-sm btn-acc" onclick="exportXLSX()">↓ Excel Report</button>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr>
+        <th>Date pulled</th>
+        <th>Date settled</th>
+        <th class="r">CRM total</th>
+        <th class="r">Settled txns</th>
+        <th class="r">Not settled</th>
+        <th class="r">Bank total</th>
+        <th class="r">Difference</th>
+        <th>Status</th>
+      </tr></thead>
+      <tbody id="r-tbody"></tbody>
+    </table></div>
+    <div style="margin-top:.75rem;font-size:11px;color:var(--text-dim)">Click any row to expand merchants · Bank totals auto-saved in browser</div>
+  </div>
+</div>
+
+<!-- BY PROCESSOR -->
+<div class="view" id="view-processors">
+  <div class="empty" id="pe-empty">
+    <h3>No data loaded</h3><p>Import a CSV file first.</p><br/>
+    <button class="btn btn-acc" onclick="switchView('import')">← Go to Import</button>
+  </div>
+  <div id="pe-content" style="display:none">
+    <div class="metrics" id="pe-metrics"></div>
+    <div class="div"></div>
+    <div class="proc-tabs" id="proc-tabs"></div>
+    <div id="proc-panel"></div>
+  </div>
+</div>
+
+</div>
 <div id="toast"></div>
 
 <script>
-// ══════════════ STATE ══════════════
-let rawRows = [];
-let parsedDays = {};
-let bankTotals = {};
-let currentFilter = 'all';
-let colMap = {
-  date_settled: '',
-  entity_name: '',
-  txn_status: '',
-  amount: ''
+// ─── CONSTANTS ───
+// These are the exact column names from the LendSaaS export.
+// Auto-detect will find them; the mapper lets users override.
+const EXPECTED = {
+  date_pulled:  '1',              // col P — date the ACH pull was initiated (header is literally "1" in LendSaaS export)
+  date_settled: 'Date Settled',   // col Q — when it hit the bank
+  entity_name:  'Entity Name',    // col E — merchant name
+  txn_status:   'Txn Status',     // col G — Settled | Returned | Pending | Failed
+  trans_amount: 'Trans Amount',   // col J — attempted amount (used when Settled)
+  processor:    'Processor',      // col W — EFT Network, USIO, etc.
 };
 
-const REQUIRED_COLS = [
-  { key: 'date_settled', label: 'Date Settled (col Q)', hints: ['date settled','settled','date_settled','settlement date'] },
-  { key: 'entity_name', label: 'Entity / Merchant Name', hints: ['entity name','entity_name','merchant','name','customer'] },
-  { key: 'txn_status', label: 'Transaction Status', hints: ['txn status','txn_status','transaction status','status'] },
-  { key: 'amount', label: 'Amount (col AC)', hints: ['amount','amt','total'] }
+// Txn Status values that mean money went to the bank
+function isSettled(s){ return (s||'').trim().toLowerCase()==='settled'; }
+
+// ─── STATE ───
+const LS_DATA='ach_v4_data', LS_BANK='ach_v4_bank', LS_PROC='ach_v4_proc';
+let parsedDays={}, processorDays={}, bankTotals={}, procBankTotals={};
+let currentFilter='all', currentProc='';
+let colMap={ date_pulled:'', date_settled:'', entity_name:'', txn_status:'', trans_amount:'', processor:'' };
+
+const COLS=[
+  { key:'date_pulled',  label:'Date Pulled',     hint:'col P — date ACH pull was initiated' },
+  { key:'date_settled', label:'Date Settled',    hint:'col Q — settlement date (when it hit the bank)' },
+  { key:'entity_name',  label:'Entity Name',     hint:'col E — merchant name' },
+  { key:'txn_status',   label:'Txn Status',      hint:'col G — Settled / Returned / Pending / Failed' },
+  { key:'trans_amount', label:'Trans Amount',    hint:'col J — transaction amount' },
+  { key:'processor',    label:'Processor',       hint:'col W — EFT Network, USIO, etc.' },
 ];
 
-// ══════════════ CSV PARSE ══════════════
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 2) return { headers: [], rows: [] };
-  const headers = splitCSVLine(lines[0]);
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cells = splitCSVLine(lines[i]);
-    if (cells.every(c => !c.trim())) continue;
-    const obj = {};
-    headers.forEach((h, idx) => { obj[h] = (cells[idx] || '').trim(); });
+// ─── PERSIST ───
+function saveState(){
+  try{
+    localStorage.setItem(LS_DATA, JSON.stringify({parsedDays,processorDays}));
+    localStorage.setItem(LS_BANK, JSON.stringify(bankTotals));
+    localStorage.setItem(LS_PROC, JSON.stringify(procBankTotals));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const d=localStorage.getItem(LS_DATA);
+    if(d){const o=JSON.parse(d);parsedDays=o.parsedDays||{};processorDays=o.processorDays||{};}
+    const b=localStorage.getItem(LS_BANK); if(b)bankTotals=JSON.parse(b);
+    const p=localStorage.getItem(LS_PROC); if(p)procBankTotals=JSON.parse(p);
+  }catch(e){}
+}
+function clearAllData(){
+  if(!confirm('Clear all imported data and bank totals?'))return;
+  parsedDays={};processorDays={};bankTotals={};procBankTotals={};
+  [LS_DATA,LS_BANK,LS_PROC].forEach(k=>localStorage.removeItem(k));
+  document.getElementById('clear-btn').style.display='none';
+  document.getElementById('saved-banner').classList.remove('show');
+  resetUpload(); switchView('import'); toast('Data cleared');
+}
+
+// ─── CSV PARSE ───
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/);
+  if(lines.length<2)return{headers:[],rows:[]};
+  const delim=lines[0].split('\t').length > lines[0].split(',').length ? '\t' : ',';
+  const split=line=>{
+    const r=[];let c='',q=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch==='"')q=!q;
+      else if(ch===delim&&!q){r.push(c);c='';}
+      else c+=ch;
+    }
+    r.push(c); return r;
+  };
+  const headers=split(lines[0]).map(h=>h.trim().replace(/^"|"$/g,''));
+  const rows=[];
+  for(let i=1;i<lines.length;i++){
+    const cells=split(lines[i]);
+    if(cells.every(c=>!c.trim()))continue;
+    const obj={};
+    headers.forEach((h,idx)=>{obj[h]=(cells[idx]||'').trim();});
     rows.push(obj);
   }
-  return { headers, rows };
+  return{headers,rows};
 }
 
-function splitCSVLine(line) {
-  const result = [];
-  let cur = '', inQ = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (c === '"') { inQ = !inQ; }
-    else if (c === '\t' && !inQ) { result.push(cur); cur = ''; }
-    else if (c === ',' && !inQ) { result.push(cur); cur = ''; }
-    else cur += c;
-  }
-  result.push(cur);
-  return result;
-}
-
-// ══════════════ AUTO-DETECT COLUMNS ══════════════
-function autoDetect(headers) {
-  REQUIRED_COLS.forEach(req => {
-    const found = headers.find(h =>
-      req.hints.some(hint => h.toLowerCase().includes(hint))
-    );
-    colMap[req.key] = found || '';
+// ─── AUTO-DETECT: exact match first, then fuzzy ───
+function autoDetect(headers){
+  Object.entries(EXPECTED).forEach(([key, expected])=>{
+    // exact match
+    let found = headers.find(h=>h===expected);
+    // case-insensitive
+    if(!found) found = headers.find(h=>h.toLowerCase()===expected.toLowerCase());
+    // fuzzy: normalize spaces/underscores
+    const norm = s=>s.toLowerCase().replace(/[\s_\-]/g,'');
+    if(!found) found = headers.find(h=>norm(h)===norm(expected));
+    colMap[key] = found || '';
   });
 }
 
-// ══════════════ FILE UPLOAD ══════════════
-const dropZone = document.getElementById('drop-zone');
-const fileInput = document.getElementById('csv-file-input');
+// ─── UPLOAD ───
+const dropZone=document.getElementById('drop-zone');
+const csvInput=document.getElementById('csv-input');
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag');handleFile(e.dataTransfer.files[0]);});
+csvInput.addEventListener('change',()=>handleFile(csvInput.files[0]));
 
-dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-dropZone.addEventListener('drop', e => {
-  e.preventDefault(); dropZone.classList.remove('drag-over');
-  handleFile(e.dataTransfer.files[0]);
-});
-fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
-
-function handleFile(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const { headers, rows } = parseCSV(e.target.result);
-    rawRows = rows;
+function handleFile(file){
+  if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    const {headers,rows}=parseCSV(e.target.result);
+    window._rawRows=rows; window._headers=headers;
     autoDetect(headers);
-    document.getElementById('file-name-display').textContent = file.name;
-    document.getElementById('row-count-display').textContent = rows.length + ' rows';
-    document.getElementById('upload-preview').style.display = 'block';
-    window._csvHeaders = headers;
-    toast('File loaded: ' + rows.length + ' rows');
+    document.getElementById('fname').textContent=file.name;
+    document.getElementById('frows').textContent=rows.length.toLocaleString()+' rows';
+    document.getElementById('upload-preview').style.display='block';
+    toast('Loaded: '+rows.length.toLocaleString()+' rows');
   };
-  reader.readAsText(file);
+  r.readAsText(file);
 }
 
-function resetUpload() {
-  rawRows = []; fileInput.value = '';
-  document.getElementById('upload-preview').style.display = 'none';
-  document.getElementById('panel-mapping').style.display = 'none';
-  document.getElementById('panel-confirm').style.display = 'none';
-  document.getElementById('panel-upload').style.display = 'block';
+function resetUpload(){
+  window._rawRows=[]; csvInput.value='';
+  document.getElementById('upload-preview').style.display='none';
+  document.getElementById('p-mapping').style.display='none';
+  document.getElementById('p-confirm').style.display='none';
+  document.getElementById('p-upload').style.display='block';
   setStep(1);
 }
-
-function goToMapping() {
-  if (!rawRows.length) return;
-  const headers = window._csvHeaders || [];
-  const grid = document.getElementById('col-map-grid');
-  grid.innerHTML = REQUIRED_COLS.map(req => `
-    <div class="col-map-row">
-      <span class="col-map-label">${req.label}</span>
-      <select class="col-select" id="map-${req.key}">
-        <option value="">— select column —</option>
-        ${headers.map(h => `<option value="${h}" ${colMap[req.key]===h?'selected':''}>${h}</option>`).join('')}
+function goToMapping(){
+  if(!window._rawRows?.length)return;
+  const headers=window._headers||[];
+  document.getElementById('col-grid').innerHTML=COLS.map(c=>{
+    const detected=colMap[c.key]!=='';
+    return`<div class="col-row">
+      <div><div class="col-lbl">${c.label}</div><div class="col-hint">${c.hint}</div></div>
+      <select class="col-sel${detected?' detected':''}" id="map-${c.key}">
+        <option value="">— select —</option>
+        ${headers.map(h=>`<option value="${h}"${colMap[c.key]===h?' selected':''}>${h}</option>`).join('')}
       </select>
-    </div>
-  `).join('');
-  document.getElementById('panel-upload').style.display = 'none';
-  document.getElementById('panel-mapping').style.display = 'block';
+    </div>`;
+  }).join('');
+  document.getElementById('p-upload').style.display='none';
+  document.getElementById('p-mapping').style.display='block';
   setStep(2);
 }
+function backToUpload(){document.getElementById('p-mapping').style.display='none';document.getElementById('p-upload').style.display='block';setStep(1);}
+function backToMapping(){document.getElementById('p-confirm').style.display='none';document.getElementById('p-mapping').style.display='block';setStep(2);}
 
-function backToUpload() {
-  document.getElementById('panel-mapping').style.display = 'none';
-  document.getElementById('panel-upload').style.display = 'block';
-  setStep(1);
-}
-
-function backToMapping() {
-  document.getElementById('panel-confirm').style.display = 'none';
-  document.getElementById('panel-mapping').style.display = 'block';
-  setStep(2);
-}
-
-function applyMapping() {
-  REQUIRED_COLS.forEach(req => {
-    colMap[req.key] = document.getElementById('map-' + req.key).value;
-  });
-  if (!colMap.date_settled || !colMap.entity_name || !colMap.txn_status || !colMap.amount) {
-    toast('Please map all required columns'); return;
-  }
+function applyMapping(){
+  COLS.forEach(c=>{colMap[c.key]=document.getElementById('map-'+c.key).value;});
+  const required=['date_settled','entity_name','txn_status','trans_amount'];
+  if(required.some(k=>!colMap[k])){toast('Please map the required columns');return;}
   buildDays();
   showImportSummary();
-  document.getElementById('panel-mapping').style.display = 'none';
-  document.getElementById('panel-confirm').style.display = 'block';
+  document.getElementById('p-mapping').style.display='none';
+  document.getElementById('p-confirm').style.display='block';
   setStep(3);
+  saveState();
+  document.getElementById('clear-btn').style.display='';
 }
 
-// ══════════════ BUILD DAYS ══════════════
-function buildDays() {
-  parsedDays = {};
-  rawRows.forEach(row => {
-    const rawDate = row[colMap.date_settled] || '';
-    const status = (row[colMap.txn_status] || '').trim();
-    const name = (row[colMap.entity_name] || '').trim();
-    const amtRaw = row[colMap.amount] || '0';
-    const amt = parseFloat(amtRaw.replace(/[^0-9.\-]/g,'')) || 0;
-    const txnStatusLower = status.toLowerCase();
+// ─── BUILD DAYS ───
+// Logic: Txn Status = "Settled" → went to bank (use Trans Amount)
+//        Txn Status = anything else → did NOT go to bank (amount = 0)
+// Group by Date Settled (col Q)
+function normalizeDate(raw){
+  const s=(raw||'').split(' ')[0].split('T')[0];
+  if(!s||s==='NA'||s==='-'||s==='')return null;
+  const d=new Date(s);
+  if(isNaN(d))return null;
+  return(d.getMonth()+1).toString().padStart(2,'0')+'/'+d.getDate().toString().padStart(2,'0')+'/'+d.getFullYear();
+}
+function buildDays(){
+  parsedDays={}; processorDays={};
+  (window._rawRows||[]).forEach(row=>{
+    const date=normalizeDate(row[colMap.date_settled]);
+    if(!date)return;
+    const pulled  =normalizeDate(row[colMap.date_pulled])||'—';
+    const name    =(row[colMap.entity_name]||'').trim();
+    const status  =(row[colMap.txn_status]||'').trim();
+    const amt     =parseFloat((row[colMap.trans_amount]||'0').replace(/[^0-9.\-]/g,''))||0;
+    const proc    =colMap.processor?(row[colMap.processor]||'Unknown').trim():'Unknown';
+    const settled =isSettled(status);
 
-    // parse date — keep just MM/DD/YYYY
-    let date = rawDate.split(' ')[0].split('T')[0];
-    if (!date || date === 'NA') return;
+    // global by date
+    if(!parsedDays[date])parsedDays[date]={settled:[],notSettled:[]};
+    if(settled) parsedDays[date].settled.push({name,amt,proc,status,pulled,settled:date});
+    else        parsedDays[date].notSettled.push({name,amt,proc,status,pulled,settled:date});
 
-    // parse date to consistent format
-    const d = new Date(date);
-    if (isNaN(d)) return;
-    date = (d.getMonth()+1).toString().padStart(2,'0') + '/'
-         + d.getDate().toString().padStart(2,'0') + '/'
-         + d.getFullYear();
-
-    if (!parsedDays[date]) parsedDays[date] = { settled:[], returned:[], failed:[] };
-
-    if (txnStatusLower.includes('return') || txnStatusLower === 'r01') {
-      parsedDays[date].returned.push({ name, amt });
-    } else if (txnStatusLower.includes('fail') || txnStatusLower === 'rejected') {
-      parsedDays[date].failed.push({ name, amt });
-    } else if (txnStatusLower.includes('settl')) {
-      parsedDays[date].settled.push({ name, amt });
-    }
+    // by processor
+    if(!processorDays[proc])processorDays[proc]={};
+    if(!processorDays[proc][date])processorDays[proc][date]={settled:[],notSettled:[]};
+    if(settled) processorDays[proc][date].settled.push({name,amt,status,pulled,settled:date});
+    else        processorDays[proc][date].notSettled.push({name,amt,status,pulled,settled:date});
   });
 }
 
-// ══════════════ IMPORT SUMMARY ══════════════
-function showImportSummary() {
-  const dates = Object.keys(parsedDays);
-  let totalSettled = 0, totalTxns = 0, totalReturned = 0;
-  dates.forEach(d => {
-    totalSettled += parsedDays[d].settled.reduce((s,x) => s+x.amt, 0);
-    totalTxns += parsedDays[d].settled.length;
-    totalReturned += parsedDays[d].returned.length;
+function showImportSummary(){
+  const dates=Object.keys(parsedDays);
+  let tot=0,txns=0,notS=0;
+  dates.forEach(d=>{
+    tot +=parsedDays[d].settled.reduce((s,x)=>s+x.amt,0);
+    txns+=parsedDays[d].settled.length;
+    notS+=parsedDays[d].notSettled.length;
   });
-  document.getElementById('import-metrics').innerHTML = `
-    <div class="metric-card"><div class="metric-label">Days detected</div><div class="metric-value accent">${dates.length}</div></div>
-    <div class="metric-card"><div class="metric-label">Settled txns</div><div class="metric-value">${totalTxns}</div></div>
-    <div class="metric-card"><div class="metric-label">Total settled</div><div class="metric-value accent">${fmt(totalSettled)}</div></div>
-    <div class="metric-card"><div class="metric-label">Returns</div><div class="metric-value amber">${totalReturned}</div></div>
-  `;
+  const procs=Object.keys(processorDays).length;
+  document.getElementById('import-metrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Days detected</div><div class="mc-val green">${dates.length}</div></div>
+    <div class="mc"><div class="mc-lbl">Settled txns</div><div class="mc-val">${txns.toLocaleString()}</div></div>
+    <div class="mc"><div class="mc-lbl">CRM settled total</div><div class="mc-val green">${fmt(tot)}</div></div>
+    <div class="mc"><div class="mc-lbl">Not settled</div><div class="mc-val amber">${notS.toLocaleString()}</div></div>
+    <div class="mc"><div class="mc-lbl">Processors</div><div class="mc-val blue">${procs}</div></div>`;
 }
 
-// ══════════════ RECONCILE VIEW ══════════════
-function goToReconcile() {
-  switchView('reconcile');
-  renderReconcile();
-}
-
-function renderReconcile() {
-  const dates = Object.keys(parsedDays);
-  if (!dates.length) {
-    document.getElementById('recon-empty').style.display = 'block';
-    document.getElementById('recon-content').style.display = 'none';
+// ─── RECONCILE VIEW ───
+function renderReconcile(){
+  const dates=Object.keys(parsedDays);
+  if(!dates.length){
+    document.getElementById('r-empty').style.display='block';
+    document.getElementById('r-content').style.display='none';
     return;
   }
-  document.getElementById('recon-empty').style.display = 'none';
-  document.getElementById('recon-content').style.display = 'block';
-
-  renderMetrics();
-  renderTable();
+  document.getElementById('r-empty').style.display='none';
+  document.getElementById('r-content').style.display='block';
+  renderRMetrics(); renderRTable();
 }
-
-function renderMetrics() {
-  const dates = Object.keys(parsedDays);
-  let crmTotal = 0, bankTotal = 0, bankCount = 0, diffCount = 0;
-  dates.forEach(d => {
-    const ct = parsedDays[d].settled.reduce((s,x) => s+x.amt, 0);
-    crmTotal += ct;
-    if (bankTotals[d] !== undefined) {
-      bankTotal += bankTotals[d];
-      bankCount++;
-      if (Math.abs(bankTotals[d] - ct) > 0.005) diffCount++;
-    }
+function renderRMetrics(){
+  const dates=Object.keys(parsedDays);
+  let crm=0,bank=0,bc=0,dc=0;
+  dates.forEach(d=>{
+    const ct=parsedDays[d].settled.reduce((s,x)=>s+x.amt,0); crm+=ct;
+    if(bankTotals[d]!==undefined){bank+=bankTotals[d];bc++;if(Math.abs(bankTotals[d]-ct)>0.005)dc++;}
   });
-  const reconPct = dates.length ? Math.round(bankCount/dates.length*100) : 0;
-  document.getElementById('recon-metrics').innerHTML = `
-    <div class="metric-card">
-      <div class="metric-label">CRM total</div>
-      <div class="metric-value accent">${fmt(crmTotal)}</div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Bank total entered</div>
-      <div class="metric-value">${bankCount ? fmt(bankTotal) : '—'}</div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Net difference</div>
-      <div class="metric-value ${bankCount?(bankTotal-crmTotal>0.005?'accent':bankTotal-crmTotal<-0.005?'red':''):''}">
-        ${bankCount ? (bankTotal-crmTotal >= 0 ? '+' : '') + fmt(bankTotal-crmTotal) : '—'}
-      </div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Days reconciled</div>
-      <div class="metric-value">${bankCount} / ${dates.length}</div>
-      <div class="recon-progress"><div class="recon-progress-bar" style="width:${reconPct}%"></div></div>
-    </div>
-    <div class="metric-card">
-      <div class="metric-label">Days with diff</div>
-      <div class="metric-value ${diffCount?'red':''}">${diffCount}</div>
-    </div>
-  `;
+  const pct=dates.length?Math.round(bc/dates.length*100):0;
+  const diff=bank-crm;
+  document.getElementById('r-metrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">CRM total</div><div class="mc-val green">${fmt(crm)}</div></div>
+    <div class="mc"><div class="mc-lbl">Bank entered</div><div class="mc-val">${bc?fmt(bank):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red'):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Days reconciled</div><div class="mc-val">${bc}/${dates.length}</div><div class="prog"><div class="prog-bar" style="width:${pct}%"></div></div></div>
+    <div class="mc"><div class="mc-lbl">Days with diff</div><div class="mc-val ${dc?'red':''}">${dc}</div></div>`;
 }
-
-function renderTable() {
-  const tbody = document.getElementById('recon-tbody');
-  let dates = Object.keys(parsedDays).sort((a,b) => new Date(a)-new Date(b));
-
-  // filter
-  if (currentFilter === 'unreconciled') dates = dates.filter(d => bankTotals[d] === undefined);
-  if (currentFilter === 'diff') dates = dates.filter(d => {
-    if (bankTotals[d] === undefined) return false;
-    const ct = parsedDays[d].settled.reduce((s,x)=>s+x.amt,0);
-    return Math.abs(bankTotals[d] - ct) > 0.005;
+function renderRTable(){
+  let dates=Object.keys(parsedDays).sort((a,b)=>new Date(a)-new Date(b));
+  if(currentFilter==='pending') dates=dates.filter(d=>bankTotals[d]===undefined);
+  if(currentFilter==='diff')    dates=dates.filter(d=>{
+    if(bankTotals[d]===undefined)return false;
+    return Math.abs(bankTotals[d]-parsedDays[d].settled.reduce((s,x)=>s+x.amt,0))>0.005;
   });
-  if (currentFilter === 'matched') dates = dates.filter(d => {
-    if (bankTotals[d] === undefined) return false;
-    const ct = parsedDays[d].settled.reduce((s,x)=>s+x.amt,0);
-    return Math.abs(bankTotals[d] - ct) <= 0.005;
+  if(currentFilter==='ok')      dates=dates.filter(d=>{
+    if(bankTotals[d]===undefined)return false;
+    return Math.abs(bankTotals[d]-parsedDays[d].settled.reduce((s,x)=>s+x.amt,0))<=0.005;
   });
 
-  let html = '';
-  let grandCRM = 0, grandBank = 0;
+  let html='', gCRM=0, gBank=0;
+  dates.forEach(date=>{
+    const d=parsedDays[date];
+    const ct=d.settled.reduce((s,x)=>s+x.amt,0); gCRM+=ct;
+    const bv=bankTotals[date];
+    if(bv!==undefined)gBank+=bv;
+    const diff=bv!==undefined?bv-ct:null;
+    const diffCell=diff===null
+      ?`<span class="d-">enter →</span>`
+      :Math.abs(diff)<0.005
+        ?`<span class="dz">${fmt(0)}</span>`
+        :`<span class="${diff>0?'dp':'dn'}">${diff>=0?'+':''}${fmt(diff)}</span>`;
+    const badge=bv===undefined
+      ?`<span class="badge b-pend">Pending</span>`
+      :Math.abs(diff)<0.005
+        ?`<span class="badge b-ok">✓ Matched</span>`
+        :`<span class="badge b-diff">Diff</span>`;
 
-  dates.forEach(date => {
-    const d = parsedDays[date];
-    const ct = d.settled.reduce((s,x)=>s+x.amt,0);
-    grandCRM += ct;
-    const bv = bankTotals[date];
-    if (bv !== undefined) grandBank += bv;
-    const diff = bv !== undefined ? bv - ct : null;
+    // get unique pull dates for this settlement date
+    const allItems=[...d.settled,...d.notSettled];
+    const pullDates=[...new Set(allItems.map(t=>t.pulled).filter(p=>p&&p!=='—'))];
+    const pullDisplay=pullDates.length?pullDates.join(', '):'—';
 
-    const diffCell = diff === null
-      ? `<span class="diff-none">enter →</span>`
-      : Math.abs(diff) < 0.005
-        ? `<span class="diff-zero">$0.00</span>`
-        : `<span class="${diff > 0 ? 'diff-pos' : 'diff-neg'}">${diff>=0?'+':''}${fmt(diff)}</span>`;
-
-    const status = bv === undefined
-      ? `<span class="badge badge-neutral">Pending</span>`
-      : Math.abs(diff) < 0.005
-        ? `<span class="badge badge-ok">✓ Matched</span>`
-        : `<span class="badge badge-warn">Diff</span>`;
-
-    html += `<tr onclick="toggleDetail('${date}')" id="row-${date}">
-      <td><span class="exp" id="exp-${date}">▶</span>${date}</td>
+    html+=`<tr onclick="toggleDet('${date}','r')" id="rrow-${date}">
+      <td><span class="arr" id="rarr-${date}">▶</span><span style="color:var(--text-mid)">${pullDisplay}</span></td>
+      <td style="font-weight:600">${date}</td>
       <td class="r">${fmt(ct)}</td>
-      <td class="r muted">${d.settled.length}</td>
-      <td class="r muted">${d.returned.length}</td>
-      <td class="r muted">${d.failed.length}</td>
-      <td class="r" style="font-weight:600">${fmt(ct)}</td>
-      <td class="r">
-        <input class="bank-input" type="number" step="0.01" placeholder="0.00"
-          value="${bv !== undefined ? bv.toFixed(2) : ''}"
-          id="bank-${date}"
-          onclick="event.stopPropagation()"
-          onchange="updateBank('${date}', this.value)"
-          onkeydown="if(event.key==='Enter'){updateBank('${date}',this.value);event.target.blur();}" />
-      </td>
+      <td class="r dim">${d.settled.length}</td>
+      <td class="r dim">${d.notSettled.length}</td>
+      <td class="r"><input class="bank-inp" type="number" step="0.01" placeholder="0.00"
+        value="${bv!==undefined?bv.toFixed(2):''}"
+        onclick="event.stopPropagation()"
+        onchange="updateBank('${date}',this.value)"
+        onkeydown="if(event.key==='Enter'){updateBank('${date}',this.value);this.blur();}" /></td>
       <td class="r">${diffCell}</td>
-      <td>${status}</td>
+      <td>${badge}</td>
     </tr>
-    <tr class="detail-row" id="detail-${date}" style="display:none">
-      <td colspan="9">
-        <div class="detail-inner">
-          ${renderDetailSection('Settled', d.settled, false)}
-          ${d.returned.length ? renderDetailSection('Returned', d.returned, true, 'returned') : ''}
-          ${d.failed.length ? renderDetailSection('Failed', d.failed, false, 'failed') : ''}
-        </div>
-      </td>
+    <tr class="det-row" id="rdet-${date}" style="display:none">
+      <td colspan="8"><div class="det-inner">
+        ${detSection('Settled — went to bank ('+d.settled.length+')',d.settled,false)}
+        ${d.notSettled.length?detSection('Not settled — excluded ('+d.notSettled.length+')',d.notSettled,true):''}
+      </div></td>
     </tr>`;
   });
 
-  // grand total
-  const bankEntered = Object.values(bankTotals).reduce((s,v)=>s+(v||0),0);
-  const grandDiff = bankEntered - grandCRM;
-  html += `<tr class="total-row">
-    <td>Total (${dates.length} days)</td>
-    <td class="r">${fmt(grandCRM)}</td>
-    <td class="r muted"></td><td class="r muted"></td><td class="r muted"></td>
-    <td class="r">${fmt(grandCRM)}</td>
-    <td class="r">${bankEntered ? fmt(bankEntered) : '—'}</td>
-    <td class="r">${bankEntered ? `<span class="${grandDiff>0.005?'diff-pos':grandDiff<-0.005?'diff-neg':'diff-zero'}">${grandDiff>=0?'+':''}${fmt(grandDiff)}</span>` : '—'}</td>
+  const be=Object.values(bankTotals).reduce((s,v)=>s+(v||0),0);
+  const gd=be-gCRM;
+  html+=`<tr class="total-row">
+    <td colspan="2">Total (${dates.length} days)</td>
+    <td class="r">${fmt(gCRM)}</td><td class="r"></td><td class="r"></td>
+    <td class="r">${be?fmt(be):'—'}</td>
+    <td class="r">${be?`<span class="${gd>0.005?'dp':gd<-0.005?'dn':'dz'}">${gd>=0?'+':''}${fmt(gd)}</span>`:'—'}</td>
     <td></td>
   </tr>`;
-
-  tbody.innerHTML = html;
+  document.getElementById('r-tbody').innerHTML=html;
 }
 
-function renderDetailSection(label, items, dim, cls='') {
-  if (!items.length) return '';
-  return `<div class="detail-section-label">${label} (${items.length})</div>
-  <div class="detail-grid">
-    ${items.map(t => `<div class="detail-grid-row ${cls}">
-      <span>${t.name}</span>
-      <span>${dim ? '—' : fmt(t.amt)}</span>
-    </div>`).join('')}
-  </div>`;
+function detSection(label,items,ns){
+  if(!items.length)return'';
+  return`<div class="det-sec">${label}</div>
+  <div class="det-grid" style="grid-template-columns:1fr auto auto auto">${items.map(t=>`<div class="det-item${ns?' ns':''}">
+    <span>${t.name}</span>
+    <span style="color:var(--text-dim);font-size:11px;padding-right:8px">pulled: ${t.pulled||'—'}</span>
+    <span style="color:var(--text-dim);font-size:11px;padding-right:8px">settled: ${ns?'—':(t.settled||'—')}</span>
+    <span>${ns?(t.status||'—'):fmt(t.amt)}</span>
+  </div>`).join('')}</div>`;
 }
 
-// ══════════════ INTERACTIONS ══════════════
-window.toggleDetail = function(date) {
-  const dr = document.getElementById('detail-' + date);
-  const row = document.getElementById('row-' + date);
-  const exp = document.getElementById('exp-' + date);
-  if (dr.style.display === 'none') {
-    dr.style.display = '';
-    row.classList.add('expanded');
-    exp.style.transform = 'rotate(90deg)';
-  } else {
-    dr.style.display = 'none';
-    row.classList.remove('expanded');
-    exp.style.transform = '';
+// ─── BY PROCESSOR VIEW ───
+function renderProcessors(){
+  const procs=Object.keys(processorDays);
+  if(!procs.length){
+    document.getElementById('pe-empty').style.display='block';
+    document.getElementById('pe-content').style.display='none';
+    return;
   }
-};
+  document.getElementById('pe-empty').style.display='none';
+  document.getElementById('pe-content').style.display='block';
 
-window.updateBank = function(date, val) {
-  const v = parseFloat(val);
-  if (!isNaN(v) && v > 0) bankTotals[date] = v;
-  else delete bankTotals[date];
-  renderTable();
-  renderMetrics();
-};
-
-window.setFilter = function(f, el) {
-  currentFilter = f;
-  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-  el.classList.add('active');
-  renderTable();
-};
-
-// ══════════════ EXPORT CSV ══════════════
-window.exportCSV = function() {
-  const dates = Object.keys(parsedDays).sort((a,b) => new Date(a)-new Date(b));
-  let csv = 'Date,CRM Total,Settled Txns,Returned,Failed,Bank Total,Difference,Status\n';
-  dates.forEach(date => {
-    const d = parsedDays[date];
-    const ct = d.settled.reduce((s,x)=>s+x.amt,0);
-    const bv = bankTotals[date];
-    const diff = bv !== undefined ? bv - ct : '';
-    const status = bv === undefined ? 'Pending' : Math.abs(bv-ct)<0.005 ? 'Matched' : 'Difference';
-    csv += `${date},${ct.toFixed(2)},${d.settled.length},${d.returned.length},${d.failed.length},${bv!==undefined?bv.toFixed(2):''},${diff!==''?diff.toFixed(2):''},${status}\n`;
-  });
-  const blob = new Blob([csv], {type:'text/csv'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'reconciliation_' + new Date().toISOString().split('T')[0] + '.csv';
-  a.click();
-  toast('Export downloaded');
-};
-
-// ══════════════ UTILS ══════════════
-function fmt(n) {
-  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function switchView(v) {
-  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-  document.getElementById('view-' + v).classList.add('active');
-  document.querySelector(`.tab-btn[onclick*="${v}"]`).classList.add('active');
-  if (v === 'reconcile') renderReconcile();
-}
-
-function setStep(n) {
-  [1,2,3].forEach(i => {
-    const el = document.getElementById('step' + i);
-    el.classList.remove('active','done');
-    if (i < n) el.classList.add('done');
-    else if (i === n) el.classList.add('active');
-  });
-}
-
-let toastTimer;
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
-}
-
-// ══════════════ XLSX EXPORT ══════════════
-window.exportXLSX = function() {
-  if (!Object.keys(parsedDays).length) { toast('No data to export'); return; }
-
-  const wb = XLSX.utils.book_new();
-  const dates = Object.keys(parsedDays).sort((a,b) => new Date(a)-new Date(b));
-  const reportDate = new Date().toLocaleDateString('en-US');
-
-  // ── STYLES (limited support via sheetjs community) ──
-  // We'll use a workaround: encode cell meta for styling
-  const S = {
-    header:  { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '0D1F1A' } }, alignment: { horizontal: 'center' } },
-    subhdr:  { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '1A3329' } } },
-    accent:  { font: { bold: true, color: { rgb: '00C98A' } } },
-    red:     { font: { bold: true, color: { rgb: 'E04040' } } },
-    amber:   { font: { bold: true, color: { rgb: 'D4920F' } } },
-    muted:   { font: { color: { rgb: '7A8C87' } } },
-    bold:    { font: { bold: true } },
-    mono:    { font: { name: 'Courier New' } },
-    monoR:   { font: { name: 'Courier New' }, alignment: { horizontal: 'right' } },
-    right:   { alignment: { horizontal: 'right' } },
-    center:  { alignment: { horizontal: 'center' } },
-    total:   { font: { bold: true }, fill: { fgColor: { rgb: 'EAF5F0' } }, border: { top: { style: 'medium', color: { rgb: '00C98A' } } } },
-    totalAmt:{ font: { bold: true, color: { rgb: '00703E' } }, fill: { fgColor: { rgb: 'EAF5F0' } }, border: { top: { style: 'medium', color: { rgb: '00C98A' } } }, alignment: { horizontal: 'right' } },
-    diffPos: { font: { bold: true, color: { rgb: '007A4F' } }, alignment: { horizontal: 'right' } },
-    diffNeg: { font: { bold: true, color: { rgb: 'C0392B' } }, alignment: { horizontal: 'right' } },
-    diffZero:{ font: { color: { rgb: '7A8C87' } }, alignment: { horizontal: 'right' } },
-    matched: { font: { bold: true, color: { rgb: '1A6644' } }, fill: { fgColor: { rgb: 'D4F1E6' } }, alignment: { horizontal: 'center' } },
-    pending: { font: { color: { rgb: '7A8C87' } }, fill: { fgColor: { rgb: 'F0F0F0' } }, alignment: { horizontal: 'center' } },
-    diffBadge:{ font: { bold: true, color: { rgb: '8B1A1A' } }, fill: { fgColor: { rgb: 'FDDEDE' } }, alignment: { horizontal: 'center' } },
-    rowEven: { fill: { fgColor: { rgb: 'F8FDFA' } } },
-    rowOdd:  { fill: { fgColor: { rgb: 'FFFFFF' } } },
-    currency:{ numFmt: '$#,##0.00', alignment: { horizontal: 'right' } },
-    currAcc: { numFmt: '$#,##0.00', font: { bold: true, color: { rgb: '00703E' } }, alignment: { horizontal: 'right' } },
-    currRed: { numFmt: '$#,##0.00', font: { bold: true, color: { rgb: 'C0392B' } }, alignment: { horizontal: 'right' } },
-  };
-
-  function cell(v, s) { return { v, s, t: typeof v === 'number' ? 'n' : 's' }; }
-  function currCell(v, s) { return { v, s: {...(s||S.currency), numFmt:'$#,##0.00'}, t:'n' }; }
-
-  // ══════════════════════════════════════
-  // SHEET 1 — SUMMARY
-  // ══════════════════════════════════════
-  const ws1 = {};
-  let r = 0;
-
-  const setCell = (col, row, v, s) => {
-    const addr = XLSX.utils.encode_cell({ c: col, r: row });
-    ws1[addr] = typeof v === 'number' ? { v, s: s||S.currency, t:'n' } : { v: v||'', s: s||{}, t:'s' };
-  };
-
-  // Title block
-  setCell(0, r, 'ACH RECONCILIATION REPORT', S.header);
-  setCell(1, r, '', S.header); setCell(2, r, '', S.header); setCell(3, r, '', S.header);
-  setCell(4, r, '', S.header); setCell(5, r, '', S.header); setCell(6, r, '', S.header);
-  r++;
-  setCell(0, r, `Generated: ${reportDate}`, S.muted);
-  setCell(4, r, `Period: ${dates[0]} – ${dates[dates.length-1]}`, S.muted);
-  r += 2;
-
-  // KPI row
-  let totalCRM = 0, totalBank = 0, reconCount = 0, diffCount = 0, returnedCount = 0, failedCount = 0, totalTxns = 0;
-  dates.forEach(d => {
-    const ct = parsedDays[d].settled.reduce((s,x)=>s+x.amt,0);
-    totalCRM += ct;
-    totalTxns += parsedDays[d].settled.length;
-    returnedCount += parsedDays[d].returned.length;
-    failedCount += parsedDays[d].failed.length;
-    if (bankTotals[d] !== undefined) {
-      totalBank += bankTotals[d];
-      reconCount++;
-      if (Math.abs(bankTotals[d] - ct) > 0.005) diffCount++;
-    }
-  });
-  const netDiff = totalBank - totalCRM;
-
-  setCell(0, r, 'SUMMARY', S.subhdr);
-  setCell(1, r, '', S.subhdr); setCell(2, r, '', S.subhdr); setCell(3, r, '', S.subhdr);
-  setCell(4, r, '', S.subhdr); setCell(5, r, '', S.subhdr); setCell(6, r, '', S.subhdr);
-  r++;
-  const kpiLabels = ['Total days', 'Settled txns', 'CRM total', 'Bank total entered', 'Net difference', 'Returns', 'Days w/ diff'];
-  kpiLabels.forEach((lbl, i) => setCell(i, r, lbl, S.bold));
-  r++;
-  const kpiVals = [dates.length, totalTxns, totalCRM, reconCount ? totalBank : 'N/A', reconCount ? netDiff : 'N/A', returnedCount, diffCount];
-  kpiVals.forEach((v, i) => {
-    if (i === 2) setCell(i, r, v, S.currAcc);
-    else if (i === 3 && reconCount) setCell(i, r, v, S.currency);
-    else if (i === 4 && reconCount) setCell(i, r, v, netDiff > 0.005 ? S.diffPos : netDiff < -0.005 ? S.diffNeg : S.diffZero);
-    else if (i === 6 && diffCount > 0) setCell(i, r, v, S.red);
-    else setCell(i, r, typeof v === 'number' ? v : String(v), typeof v === 'number' ? S.right : {});
-  });
-  r += 2;
-
-  // Daily breakdown table headers
-  const h1 = ['Date', 'CRM Total', 'Bank Total', 'Difference', 'Settled Txns', 'Returned', 'Failed', 'Status', 'Notes'];
-  h1.forEach((h, i) => setCell(i, r, h, S.subhdr));
-  r++;
-
-  dates.forEach((date, idx) => {
-    const d = parsedDays[date];
-    const ct = d.settled.reduce((s,x)=>s+x.amt, 0);
-    const bv = bankTotals[date];
-    const diff = bv !== undefined ? bv - ct : null;
-    const status = bv === undefined ? 'Pending' : Math.abs(diff) < 0.005 ? 'Matched' : 'Difference';
-    const rowStyle = idx % 2 === 0 ? S.rowEven : S.rowOdd;
-
-    setCell(0, r, date, rowStyle);
-    setCell(1, r, ct, {...S.currency, ...rowStyle});
-    setCell(2, r, bv !== undefined ? bv : '', bv !== undefined ? {...S.currency,...rowStyle} : {...S.muted,...rowStyle});
-    if (diff !== null) {
-      setCell(3, r, diff, diff > 0.005 ? S.diffPos : diff < -0.005 ? S.diffNeg : S.diffZero);
-    } else setCell(3, r, '—', S.muted);
-    setCell(4, r, d.settled.length, {...S.right,...rowStyle});
-    setCell(5, r, d.returned.length, d.returned.length > 0 ? S.amber : {...S.muted,...rowStyle});
-    setCell(6, r, d.failed.length, d.failed.length > 0 ? S.red : {...S.muted,...rowStyle});
-    setCell(7, r, status, status==='Matched'?S.matched:status==='Pending'?S.pending:S.diffBadge);
-    setCell(8, r, '', rowStyle);
-    r++;
-  });
-
-  // Grand total row
-  setCell(0, r, 'TOTAL', S.total);
-  setCell(1, r, totalCRM, S.totalAmt);
-  setCell(2, r, reconCount ? totalBank : '', reconCount ? S.totalAmt : S.total);
-  if (reconCount) {
-    setCell(3, r, netDiff, netDiff > 0.005 ? {...S.diffPos,...S.total} : netDiff < -0.005 ? {...S.diffNeg,...S.total} : {...S.diffZero,...S.total});
-  } else setCell(3, r, '—', S.total);
-  setCell(4, r, totalTxns, S.total);
-  setCell(5, r, returnedCount, S.total);
-  setCell(6, r, failedCount, S.total);
-  setCell(7, r, `${reconCount}/${dates.length} reconciled`, S.total);
-  r++;
-
-  ws1['!ref'] = XLSX.utils.encode_range({ s:{c:0,r:0}, e:{c:8,r:r} });
-  ws1['!merges'] = [
-    { s:{c:0,r:0}, e:{c:6,r:0} },
-  ];
-  ws1['!cols'] = [
-    {wch:14},{wch:14},{wch:14},{wch:14},{wch:12},{wch:10},{wch:8},{wch:12},{wch:22}
-  ];
-  XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
-
-  // ══════════════════════════════════════
-  // SHEET 2 — DAILY DETAIL (each day's merchants)
-  // ══════════════════════════════════════
-  const ws2 = {};
-  let r2 = 0;
-
-  const setCell2 = (col, row, v, s) => {
-    const addr = XLSX.utils.encode_cell({ c: col, r: row });
-    ws2[addr] = typeof v === 'number' ? { v, s: s||S.currency, t:'n' } : { v: v||'', s: s||{}, t:'s' };
-  };
-
-  const h2 = ['Date', 'Merchant / Entity', 'Amount', 'Status', 'Bank Total (day)', 'Day Difference'];
-  h2.forEach((h, i) => setCell2(i, r2, h, S.subhdr));
-  r2++;
-
-  dates.forEach((date, idx) => {
-    const d = parsedDays[date];
-    const ct = d.settled.reduce((s,x)=>s+x.amt,0);
-    const bv = bankTotals[date];
-    const diff = bv !== undefined ? bv - ct : null;
-    const rowBg = idx % 2 === 0 ? S.rowEven : S.rowOdd;
-
-    d.settled.forEach((txn, ti) => {
-      setCell2(0, r2, ti === 0 ? date : '', ti===0?{...S.bold,...rowBg}:rowBg);
-      setCell2(1, r2, txn.name, rowBg);
-      setCell2(2, r2, txn.amt, {...S.currency,...rowBg});
-      setCell2(3, r2, 'Settled', {...S.matched,...rowBg});
-      if (ti === 0) {
-        setCell2(4, r2, bv !== undefined ? bv : '', bv !== undefined ? {...S.currency,...rowBg} : {...S.muted,...rowBg});
-        if (diff !== null) setCell2(5, r2, diff, diff>0.005?S.diffPos:diff<-0.005?S.diffNeg:S.diffZero);
-        else setCell2(5, r2, '—', S.muted);
-      } else {
-        setCell2(4, r2, '', rowBg);
-        setCell2(5, r2, '', rowBg);
+  // global metrics
+  let gCRM=0,gBank=0,gBC=0;
+  procs.forEach(proc=>{
+    Object.keys(processorDays[proc]).forEach(d=>{
+      gCRM+=processorDays[proc][d].settled.reduce((s,x)=>s+x.amt,0);
+      if(procBankTotals[proc]&&procBankTotals[proc][d]!==undefined){
+        gBank+=procBankTotals[proc][d]; gBC++;
       }
-      r2++;
     });
+  });
+  const gd=gBank-gCRM;
+  document.getElementById('pe-metrics').innerHTML=`
+    <div class="mc"><div class="mc-lbl">Processors</div><div class="mc-val blue">${procs.length}</div></div>
+    <div class="mc"><div class="mc-lbl">Total CRM</div><div class="mc-val green">${fmt(gCRM)}</div></div>
+    <div class="mc"><div class="mc-lbl">Total bank entered</div><div class="mc-val">${gBC?fmt(gBank):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${gBC?(gd>0.005?'green':gd<-0.005?'red'):''}">${gBC?(gd>=0?'+':'')+fmt(gd):'—'}</div></div>`;
 
-    d.returned.forEach(txn => {
-      setCell2(0, r2, '', S.muted);
-      setCell2(1, r2, txn.name, S.muted);
-      setCell2(2, r2, '—', S.muted);
-      setCell2(3, r2, 'Returned', {...S.amber, alignment:{horizontal:'center'}});
-      setCell2(4, r2, '', S.muted);
-      setCell2(5, r2, '', S.muted);
-      r2++;
-    });
+  if(!currentProc||!processorDays[currentProc])currentProc=procs[0];
+  document.getElementById('proc-tabs').innerHTML=procs.map(p=>
+    `<button class="proc-tab${p===currentProc?' active':''}" onclick="selectProc(this,'${esc(p)}')">${p}</button>`
+  ).join('');
+  renderProcPanel(currentProc);
+}
 
-    d.failed.forEach(txn => {
-      setCell2(0, r2, '', S.muted);
-      setCell2(1, r2, txn.name, S.muted);
-      setCell2(2, r2, txn.amt, {...S.currency,...S.muted});
-      setCell2(3, r2, 'Failed', {...S.red, alignment:{horizontal:'center'}});
-      setCell2(4, r2, '', S.muted);
-      setCell2(5, r2, '', S.muted);
-      r2++;
-    });
+function renderProcPanel(proc){
+  const days=processorDays[proc];
+  const dates=Object.keys(days).sort((a,b)=>new Date(a)-new Date(b));
+  if(!procBankTotals[proc])procBankTotals[proc]={};
+  const bt=procBankTotals[proc];
 
-    // separator row
-    setCell2(0, r2, '', {}); r2++;
+  let crm=0,bank=0,bc=0,dc=0;
+  dates.forEach(d=>{
+    const ct=days[d].settled.reduce((s,x)=>s+x.amt,0); crm+=ct;
+    if(bt[d]!==undefined){bank+=bt[d];bc++;if(Math.abs(bt[d]-ct)>0.005)dc++;}
+  });
+  const diff=bank-crm, pct=dates.length?Math.round(bc/dates.length*100):0;
+
+  let html=`<div class="metrics" style="margin-bottom:1rem">
+    <div class="mc"><div class="mc-lbl">CRM total</div><div class="mc-val green">${fmt(crm)}</div></div>
+    <div class="mc"><div class="mc-lbl">Bank entered</div><div class="mc-val">${bc?fmt(bank):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Net difference</div><div class="mc-val ${bc?(diff>0.005?'green':diff<-0.005?'red'):''}">${bc?(diff>=0?'+':'')+fmt(diff):'—'}</div></div>
+    <div class="mc"><div class="mc-lbl">Days reconciled</div><div class="mc-val">${bc}/${dates.length}</div><div class="prog"><div class="prog-bar" style="width:${pct}%"></div></div></div>
+    <div class="mc"><div class="mc-lbl">Days with diff</div><div class="mc-val ${dc?'red':''}">${dc}</div></div>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>Date</th><th class="r">CRM total</th><th class="r">Settled</th>
+      <th class="r">Not settled</th><th class="r">Bank total</th>
+      <th class="r">Difference</th><th>Status</th>
+    </tr></thead><tbody>`;
+
+  let gC=0,gB=0;
+  dates.forEach(date=>{
+    const d=days[date];
+    const ct=d.settled.reduce((s,x)=>s+x.amt,0); gC+=ct;
+    const bv=bt[date]; if(bv!==undefined)gB+=bv;
+    const df=bv!==undefined?bv-ct:null;
+    const diffCell=df===null
+      ?`<span class="d-">enter →</span>`
+      :Math.abs(df)<0.005
+        ?`<span class="dz">${fmt(0)}</span>`
+        :`<span class="${df>0?'dp':'dn'}">${df>=0?'+':''}${fmt(df)}</span>`;
+    const badge=bv===undefined
+      ?`<span class="badge b-pend">Pending</span>`
+      :Math.abs(df)<0.005
+        ?`<span class="badge b-ok">✓ Matched</span>`
+        :`<span class="badge b-diff">Diff</span>`;
+    const pid=escId(proc)+'_'+date;
+    html+=`<tr onclick="toggleDet('${pid}','p')" id="prow-${pid}">
+      <td><span class="arr" id="parr-${pid}">▶</span>${date}</td>
+      <td class="r">${fmt(ct)}</td>
+      <td class="r dim">${d.settled.length}</td>
+      <td class="r dim">${d.notSettled.length}</td>
+      <td class="r"><input class="bank-inp" type="number" step="0.01" placeholder="0.00"
+        value="${bv!==undefined?bv.toFixed(2):''}"
+        onclick="event.stopPropagation()"
+        onchange="updateProcBank('${esc(proc)}','${date}',this.value)"
+        onkeydown="if(event.key==='Enter'){updateProcBank('${esc(proc)}','${date}',this.value);this.blur();}" /></td>
+      <td class="r">${diffCell}</td>
+      <td>${badge}</td>
+    </tr>
+    <tr class="det-row" id="pdet-${pid}" style="display:none">
+      <td colspan="7"><div class="det-inner">
+        ${detSection('Settled ('+d.settled.length+')',d.settled,false)}
+        ${d.notSettled.length?detSection('Not settled ('+d.notSettled.length+')',d.notSettled,true):''}
+      </div></td>
+    </tr>`;
   });
 
-  ws2['!ref'] = XLSX.utils.encode_range({ s:{c:0,r:0}, e:{c:5,r:r2} });
-  ws2['!cols'] = [{wch:13},{wch:38},{wch:13},{wch:11},{wch:15},{wch:14}];
-  XLSX.utils.book_append_sheet(wb, ws2, 'Daily Detail');
+  const be=Object.values(bt).reduce((s,v)=>s+(v||0),0);
+  const gd2=be-gC;
+  html+=`<tr class="total-row">
+    <td>Total</td><td class="r">${fmt(gC)}</td><td class="r"></td><td class="r"></td>
+    <td class="r">${be?fmt(be):'—'}</td>
+    <td class="r">${be?`<span class="${gd2>0.005?'dp':gd2<-0.005?'dn':'dz'}">${gd2>=0?'+':''}${fmt(gd2)}</span>`:'—'}</td>
+    <td></td>
+  </tr></tbody></table></div>`;
+  document.getElementById('proc-panel').innerHTML=html;
+}
 
-  // ══════════════════════════════════════
-  // SHEET 3 — DIFFERENCES ONLY
-  // ══════════════════════════════════════
-  const diffDates = dates.filter(d => {
-    if (bankTotals[d] === undefined) return false;
-    const ct = parsedDays[d].settled.reduce((s,x)=>s+x.amt,0);
-    return Math.abs(bankTotals[d] - ct) > 0.005;
+// ─── INTERACTIONS ───
+window.toggleDet=function(id,scope){
+  const p=scope==='r'?'r':'p';
+  const det=document.getElementById(p+'det-'+id);
+  const row=document.getElementById(p+'row-'+id);
+  const arr=document.getElementById(p+'arr-'+id);
+  if(!det)return;
+  const open=det.style.display==='none';
+  det.style.display=open?'':'none';
+  row.classList.toggle('exp-open',open);
+  if(arr)arr.style.transform=open?'rotate(90deg)':'';
+};
+window.updateBank=function(date,val){
+  const v=parseFloat(val);
+  if(!isNaN(v)&&v>=0)bankTotals[date]=v; else delete bankTotals[date];
+  saveState(); renderRMetrics(); renderRTable();
+};
+window.updateProcBank=function(proc,date,val){
+  if(!procBankTotals[proc])procBankTotals[proc]={};
+  const v=parseFloat(val);
+  if(!isNaN(v)&&v>=0)procBankTotals[proc][date]=v; else delete procBankTotals[proc][date];
+  saveState(); renderProcessors();
+};
+window.setFilter=function(f,el){
+  currentFilter=f;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on','on-red'));
+  el.classList.add(f==='pending'||f==='diff'?'on-red':'on');
+  renderRTable();
+};
+window.selectProc=function(el,proc){
+  currentProc=proc;
+  document.querySelectorAll('.proc-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderProcPanel(proc);
+};
+
+// ─── VIEW SWITCHER ───
+function switchView(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(e=>e.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelector(`.nav-tab[onclick*="${v}"]`).classList.add('active');
+  if(v==='reconcile')renderReconcile();
+  if(v==='processors')renderProcessors();
+}
+function setStep(n){
+  [1,2,3].forEach(i=>{
+    const el=document.getElementById('s'+i);
+    el.classList.remove('active','done');
+    if(i<n)el.classList.add('done'); else if(i===n)el.classList.add('active');
   });
-  const pendingDates = dates.filter(d => bankTotals[d] === undefined);
+}
 
-  const ws3 = {};
-  let r3 = 0;
-  const setCell3 = (col, row, v, s) => {
-    const addr = XLSX.utils.encode_cell({ c: col, r: row });
-    ws3[addr] = typeof v === 'number' ? { v, s: s||S.currency, t:'n' } : { v: v||'', s: s||{}, t:'s' };
+// ─── EXPORT CSV ───
+window.exportCSV=function(){
+  const dates=Object.keys(parsedDays).sort((a,b)=>new Date(a)-new Date(b));
+  let csv='Date,CRM Total,Settled Txns,Not Settled,Bank Total,Difference,Status\n';
+  dates.forEach(date=>{
+    const d=parsedDays[date];
+    const ct=d.settled.reduce((s,x)=>s+x.amt,0);
+    const bv=bankTotals[date];
+    const diff=bv!==undefined?bv-ct:'';
+    const status=bv===undefined?'Pending':Math.abs(bv-ct)<0.005?'Matched':'Difference';
+    csv+=`${date},${ct.toFixed(2)},${d.settled.length},${d.notSettled.length},${bv!==undefined?bv.toFixed(2):''},${diff!==''?diff.toFixed(2):''},${status}\n`;
+  });
+  dl(csv,'text/csv','reconciliation_'+today()+'.csv');
+  toast('CSV exported');
+};
+
+// ─── EXPORT XLSX ───
+window.exportXLSX=function(){
+  const dates=Object.keys(parsedDays).sort((a,b)=>new Date(a)-new Date(b));
+  if(!dates.length){toast('No data to export');return;}
+  const wb=XLSX.utils.book_new();
+  const procs=Object.keys(processorDays);
+
+  const S={
+    hdr: {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'0A1F18'}}},
+    sh:  {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'163D2D'}}},
+    bold:{font:{bold:true}},
+    dim: {font:{color:{rgb:'7A8C87'}}},
+    cur: {numFmt:'$#,##0.00',alignment:{horizontal:'right'}},
+    curG:{numFmt:'$#,##0.00',font:{bold:true,color:{rgb:'00803E'}},alignment:{horizontal:'right'}},
+    dP:  {font:{bold:true,color:{rgb:'007A4F'}},alignment:{horizontal:'right'}},
+    dN:  {font:{bold:true,color:{rgb:'C0392B'}},alignment:{horizontal:'right'}},
+    dZ:  {font:{color:{rgb:'7A8C87'}},alignment:{horizontal:'right'}},
+    ok:  {font:{bold:true,color:{rgb:'1A6644'}},fill:{fgColor:{rgb:'D4F1E6'}},alignment:{horizontal:'center'}},
+    pend:{font:{color:{rgb:'7A8C87'}},fill:{fgColor:{rgb:'F2F2F2'}},alignment:{horizontal:'center'}},
+    diff:{font:{bold:true,color:{rgb:'8B1A1A'}},fill:{fgColor:{rgb:'FDDEDE'}},alignment:{horizontal:'center'}},
+    tot: {font:{bold:true},fill:{fgColor:{rgb:'EBF7F1'}}},
+    totC:{numFmt:'$#,##0.00',font:{bold:true,color:{rgb:'00703E'}},fill:{fgColor:{rgb:'EBF7F1'}},alignment:{horizontal:'right'}},
+    e0:  {fill:{fgColor:{rgb:'F8FCFA'}}},
+    e1:  {fill:{fgColor:{rgb:'FFFFFF'}}},
   };
+  function c(v,s){return typeof v==='number'?{v,s:s||S.cur,t:'n'}:{v:v??'',s:s||{},t:'s'};}
+  function sc(ws,col,row,v,s){ws[XLSX.utils.encode_cell({c:col,r:row})]=c(v,s);}
 
-  setCell3(0, r3, 'EXCEPTIONS & PENDING', S.header);
-  for(let i=1;i<6;i++) setCell3(i, r3, '', S.header);
-  r3 += 2;
-
-  if (diffDates.length) {
-    setCell3(0, r3, 'DAYS WITH DIFFERENCES', S.subhdr);
-    for(let i=1;i<6;i++) setCell3(i, r3, '', S.subhdr);
-    r3++;
-    ['Date','CRM Total','Bank Total','Difference','Settled Txns','Action needed'].forEach((h,i)=>setCell3(i,r3,h,S.bold));
-    r3++;
-    diffDates.forEach(date => {
-      const ct = parsedDays[date].settled.reduce((s,x)=>s+x.amt,0);
-      const bv = bankTotals[date];
-      const diff = bv - ct;
-      setCell3(0, r3, date, {});
-      setCell3(1, r3, ct, S.currency);
-      setCell3(2, r3, bv, S.currency);
-      setCell3(3, r3, diff, diff>0?S.diffPos:S.diffNeg);
-      setCell3(4, r3, parsedDays[date].settled.length, S.right);
-      setCell3(5, r3, diff > 0 ? 'Bank > CRM — verify extra credits' : 'CRM > Bank — check for missing deposits', {font:{italic:true,color:{rgb:'7A3A00'}}});
-      r3++;
+  // SUMMARY SHEET
+  function buildSummary(){
+    const ws={};let r=0;
+    const s=(col,row,v,st)=>sc(ws,col,row,v,st);
+    let tC=0,tB=0,rCnt=0,dCnt=0,tTxn=0,tNot=0;
+    dates.forEach(d=>{
+      const ct=parsedDays[d].settled.reduce((ss,x)=>ss+x.amt,0);
+      tC+=ct; tTxn+=parsedDays[d].settled.length; tNot+=parsedDays[d].notSettled.length;
+      if(bankTotals[d]!==undefined){tB+=bankTotals[d];rCnt++;if(Math.abs(bankTotals[d]-ct)>0.005)dCnt++;}
     });
-    r3++;
-  }
-
-  if (pendingDates.length) {
-    setCell3(0, r3, 'PENDING — NO BANK TOTAL ENTERED', S.subhdr);
-    for(let i=1;i<6;i++) setCell3(i, r3, '', S.subhdr);
-    r3++;
-    ['Date','CRM Total','Settled Txns','Returned','Failed',''].forEach((h,i)=>setCell3(i,r3,h,S.bold));
-    r3++;
-    pendingDates.forEach(date => {
-      const d = parsedDays[date];
-      const ct = d.settled.reduce((s,x)=>s+x.amt,0);
-      setCell3(0, r3, date, {});
-      setCell3(1, r3, ct, S.currency);
-      setCell3(2, r3, d.settled.length, S.right);
-      setCell3(3, r3, d.returned.length, d.returned.length>0?S.amber:S.muted);
-      setCell3(4, r3, d.failed.length, d.failed.length>0?S.red:S.muted);
-      setCell3(5, r3, '', {});
-      r3++;
+    for(let i=0;i<8;i++)s(i,r,'',S.hdr); s(0,r,'ACH RECONCILIATION REPORT — WESTWOOD FUNDING',S.hdr); r++;
+    s(0,r,'Generated: '+new Date().toLocaleDateString('en-US'),S.dim);
+    s(4,r,'Period: '+dates[0]+' to '+dates[dates.length-1],S.dim); r+=2;
+    for(let i=0;i<8;i++)s(i,r,'',S.sh); s(0,r,'SUMMARY',S.sh); r++;
+    ['Days','Settled Txns','Not Settled','CRM Total','Bank Total','Difference','Reconciled','Diffs'].forEach((h,i)=>s(i,r,h,S.bold)); r++;
+    s(0,r,dates.length,{}); s(1,r,tTxn,{}); s(2,r,tNot,S.dim); s(3,r,tC,S.curG);
+    s(4,r,rCnt?tB:null,rCnt?S.cur:S.dim);
+    if(rCnt){const nd=tB-tC; s(5,r,nd,nd>0.005?S.dP:nd<-0.005?S.dN:S.dZ);}else s(5,r,'—',S.dim);
+    s(6,r,rCnt+'/'+dates.length,{}); s(7,r,dCnt,dCnt?{font:{bold:true,color:{rgb:'C0392B'}}}:{}); r+=2;
+    for(let i=0;i<8;i++)s(i,r,'',S.sh); s(0,r,'DAILY BREAKDOWN',S.sh); r++;
+    ['Date','CRM Total','Bank Total','Difference','Settled','Not Settled','Status','Notes'].forEach((h,i)=>s(i,r,h,S.bold)); r++;
+    dates.forEach((date,idx)=>{
+      const d=parsedDays[date]; const ct=d.settled.reduce((ss,x)=>ss+x.amt,0);
+      const bv=bankTotals[date]; const df=bv!==undefined?bv-ct:null;
+      const status=bv===undefined?'Pending':Math.abs(df)<0.005?'Matched':'Difference';
+      const bg=idx%2===0?S.e0:S.e1;
+      s(0,r,date,bg); s(1,r,ct,{...S.cur,...bg});
+      s(2,r,bv!==undefined?bv:'',bv!==undefined?{...S.cur,...bg}:{...S.dim,...bg});
+      if(df!==null)s(3,r,df,df>0.005?S.dP:df<-0.005?S.dN:S.dZ); else s(3,r,'—',S.dim);
+      s(4,r,d.settled.length,bg); s(5,r,d.notSettled.length,bg);
+      s(6,r,status,status==='Matched'?S.ok:status==='Pending'?S.pend:S.diff);
+      s(7,r,'',bg); r++;
     });
+    s(0,r,'TOTAL',S.tot); s(1,r,tC,S.totC); s(2,r,rCnt?tB:'',rCnt?S.totC:S.tot);
+    if(rCnt){const nd=tB-tC;s(3,r,nd,nd>0.005?{...S.dP,...S.tot}:nd<-0.005?{...S.dN,...S.tot}:{...S.dZ,...S.tot});}else s(3,r,'—',S.tot);
+    s(4,r,tTxn,S.tot); s(5,r,tNot,S.tot); s(6,r,rCnt+'/'+dates.length+' reconciled',S.tot); r++;
+    ws['!ref']=XLSX.utils.encode_range({s:{c:0,r:0},e:{c:7,r}});
+    ws['!cols']=[{wch:13},{wch:14},{wch:14},{wch:14},{wch:11},{wch:11},{wch:12},{wch:28}];
+    return ws;
   }
 
-  if (!diffDates.length && !pendingDates.length) {
-    setCell3(0, r3, '✓ All days reconciled with no differences', {...S.matched, font:{bold:true,color:{rgb:'007A4F'}}});
-    r3++;
+  // DAILY DETAIL SHEET
+  function buildDetail(){
+    const ws={};let r=0;
+    const s=(col,row,v,st)=>sc(ws,col,row,v,st);
+    ['Date Pulled','Date Settled','Merchant','Txn Amount','Txn Status','Bank Total (day)','Day Diff'].forEach((h,i)=>s(i,r,h,S.sh)); r++;
+    dates.forEach((date,idx)=>{
+      const d=parsedDays[date]; const ct=d.settled.reduce((ss,x)=>ss+x.amt,0);
+      const bv=bankTotals[date]; const df=bv!==undefined?bv-ct:null;
+      const bg=idx%2===0?S.e0:S.e1;
+      d.settled.forEach((t,ti)=>{
+        s(0,r,t.pulled||'—',bg);
+        s(1,r,ti===0?date:'',ti===0?{...S.bold,...bg}:bg);
+        s(2,r,t.name,bg); s(3,r,t.amt,{...S.cur,...bg}); s(4,r,'Settled',{...S.ok,...bg});
+        if(ti===0){
+          s(5,r,bv!==undefined?bv:'',bv!==undefined?{...S.cur,...bg}:{...S.dim,...bg});
+          if(df!==null)s(6,r,df,df>0.005?S.dP:df<-0.005?S.dN:S.dZ); else s(6,r,'—',S.dim);
+        }else{s(5,r,'',bg);s(6,r,'',bg);}
+        r++;
+      });
+      d.notSettled.forEach(t=>{
+        s(0,r,t.pulled||'—',S.dim); s(1,r,'',S.dim); s(2,r,t.name,S.dim);
+        s(3,r,t.amt,{...S.cur,...S.dim}); s(4,r,t.status,S.dim); s(5,r,'',S.dim); s(6,r,'',S.dim); r++;
+      });
+      r++;
+    });
+    ws['!ref']=XLSX.utils.encode_range({s:{c:0,r:0},e:{c:6,r}});
+    ws['!cols']=[{wch:13},{wch:13},{wch:36},{wch:13},{wch:11},{wch:15},{wch:14}];
+    return ws;
   }
 
-  ws3['!ref'] = XLSX.utils.encode_range({ s:{c:0,r:0}, e:{c:5,r:r3} });
-  ws3['!cols'] = [{wch:13},{wch:14},{wch:14},{wch:14},{wch:12},{wch:40}];
-  XLSX.utils.book_append_sheet(wb, ws3, 'Exceptions');
+  // PER PROCESSOR SHEET
+  function buildProcSheet(proc){
+    const ws={};let r=0;
+    const s=(col,row,v,st)=>sc(ws,col,row,v,st);
+    const bt=procBankTotals[proc]||{};
+    const pdates=Object.keys(processorDays[proc]).sort((a,b)=>new Date(a)-new Date(b));
+    ['Date','CRM Total','Bank Total','Difference','Settled','Not Settled','Status'].forEach((h,i)=>s(i,r,h,S.sh)); r++;
+    let gC=0,gB=0;
+    pdates.forEach((date,idx)=>{
+      const d=processorDays[proc][date]; const ct=d.settled.reduce((ss,x)=>ss+x.amt,0); gC+=ct;
+      const bv=bt[date]; if(bv!==undefined)gB+=bv;
+      const df=bv!==undefined?bv-ct:null;
+      const status=bv===undefined?'Pending':Math.abs(df)<0.005?'Matched':'Difference';
+      const bg=idx%2===0?S.e0:S.e1;
+      s(0,r,date,bg); s(1,r,ct,{...S.cur,...bg});
+      s(2,r,bv!==undefined?bv:'',bv!==undefined?{...S.cur,...bg}:{...S.dim,...bg});
+      if(df!==null)s(3,r,df,df>0.005?S.dP:df<-0.005?S.dN:S.dZ); else s(3,r,'—',S.dim);
+      s(4,r,d.settled.length,bg); s(5,r,d.notSettled.length,bg);
+      s(6,r,status,status==='Matched'?S.ok:status==='Pending'?S.pend:S.diff); r++;
+    });
+    const be=Object.values(bt).reduce((ss,v)=>ss+(v||0),0); const gd=be-gC;
+    s(0,r,'TOTAL',S.tot); s(1,r,gC,S.totC); s(2,r,be?be:'',be?S.totC:S.tot);
+    if(be)s(3,r,gd,gd>0.005?{...S.dP,...S.tot}:gd<-0.005?{...S.dN,...S.tot}:{...S.dZ,...S.tot}); else s(3,r,'—',S.tot);
+    s(4,r,'',S.tot); s(5,r,'',S.tot); s(6,r,'',S.tot);
+    ws['!ref']=XLSX.utils.encode_range({s:{c:0,r:0},e:{c:6,r:r+1}});
+    ws['!cols']=[{wch:13},{wch:14},{wch:14},{wch:14},{wch:10},{wch:10},{wch:12}];
+    return ws;
+  }
 
-  // ── WRITE ──
-  const filename = `reconciliation_${dates[0].replace(/\//g,'-')}_to_${dates[dates.length-1].replace(/\//g,'-')}.xlsx`;
-  XLSX.writeFile(wb, filename);
+  // EXCEPTIONS SHEET
+  function buildExceptions(){
+    const ws={};let r=0;
+    const s=(col,row,v,st)=>sc(ws,col,row,v,st);
+    for(let i=0;i<6;i++)s(i,r,'',S.hdr); s(0,r,'EXCEPTIONS & PENDING',S.hdr); r+=2;
+    const diffD=dates.filter(d=>bankTotals[d]!==undefined&&Math.abs(bankTotals[d]-parsedDays[d].settled.reduce((ss,x)=>ss+x.amt,0))>0.005);
+    const pendD=dates.filter(d=>bankTotals[d]===undefined);
+    if(diffD.length){
+      for(let i=0;i<6;i++)s(i,r,'',S.sh); s(0,r,'DAYS WITH DIFFERENCES',S.sh); r++;
+      ['Date','CRM Total','Bank Total','Difference','Settled Txns','Action'].forEach((h,i)=>s(i,r,h,S.bold)); r++;
+      diffD.forEach(date=>{
+        const ct=parsedDays[date].settled.reduce((ss,x)=>ss+x.amt,0);
+        const bv=bankTotals[date]; const df=bv-ct;
+        s(0,r,date,{}); s(1,r,ct,S.cur); s(2,r,bv,S.cur);
+        s(3,r,df,df>0?S.dP:S.dN); s(4,r,parsedDays[date].settled.length,{});
+        s(5,r,df>0?'Bank > CRM — verify extra credits':'CRM > Bank — check missing deposits',{font:{italic:true}}); r++;
+      }); r++;
+    }
+    if(pendD.length){
+      for(let i=0;i<6;i++)s(i,r,'',S.sh); s(0,r,'PENDING — NO BANK TOTAL ENTERED',S.sh); r++;
+      ['Date','CRM Total','Settled','Not Settled','',''].forEach((h,i)=>s(i,r,h,S.bold)); r++;
+      pendD.forEach(date=>{
+        const d=parsedDays[date]; const ct=d.settled.reduce((ss,x)=>ss+x.amt,0);
+        s(0,r,date,{}); s(1,r,ct,S.cur); s(2,r,d.settled.length,{}); s(3,r,d.notSettled.length,S.dim); s(4,r,'',{}); s(5,r,'',{}); r++;
+      });
+    }
+    if(!diffD.length&&!pendD.length){s(0,r,'All days reconciled — no differences found',S.ok);}
+    ws['!ref']=XLSX.utils.encode_range({s:{c:0,r:0},e:{c:5,r:r+1}});
+    ws['!cols']=[{wch:13},{wch:14},{wch:14},{wch:14},{wch:10},{wch:40}];
+    return ws;
+  }
+
+  XLSX.utils.book_append_sheet(wb,buildSummary(),'Summary');
+  XLSX.utils.book_append_sheet(wb,buildDetail(),'Daily Detail');
+  procs.forEach(proc=>{
+    const name=proc.length>28?proc.slice(0,28):proc;
+    XLSX.utils.book_append_sheet(wb,buildProcSheet(proc),name);
+  });
+  XLSX.utils.book_append_sheet(wb,buildExceptions(),'Exceptions');
+  XLSX.writeFile(wb,'reconciliation_'+today()+'.xlsx');
   toast('Excel report downloaded');
 };
+
+// ─── UTILS ───
+function fmt(n){return'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function today(){return new Date().toISOString().split('T')[0];}
+function escId(s){return s.replace(/[^a-zA-Z0-9]/g,'_');}
+function esc(s){return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
+function dl(content,type,filename){const b=new Blob([content],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;a.click();}
+let _tt;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2600);}
+
+// ─── INIT — restore saved session on page load ───
+loadState();
+if(Object.keys(parsedDays).length){
+  document.getElementById('clear-btn').style.display='';
+  const dates=Object.keys(parsedDays);
+  const tCRM=Object.values(parsedDays).reduce((s,d)=>s+d.settled.reduce((ss,x)=>ss+x.amt,0),0);
+  const bc=Object.keys(bankTotals).length;
+  document.getElementById('saved-msg').textContent=
+    `Saved session: ${dates.length} days · ${fmt(tCRM)} CRM total · ${bc} day${bc!==1?'s':''} reconciled`;
+  document.getElementById('saved-banner').classList.add('show');
+}
 </script>
 </body>
 </html>
